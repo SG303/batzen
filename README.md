@@ -4,6 +4,8 @@
 
 ![Batzen budget overview (sample data)](assets/screenshot.png)
 
+<p align="center"><sub>The user interface is in German.</sub></p>
+
 > [!NOTE]
 > Personal project, built with AI coding agents under my supervision. Review the code carefully before you use it.
 
