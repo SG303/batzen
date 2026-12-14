@@ -1,11 +1,27 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<p align="center"><img src="assets/icon.svg" alt="Batzen logo" width="160"></p>
+<h1 align="center">Batzen</h1>
+<p align="center"><b>A self-hosted budget app for the big picture</b></p>
 
-# Batzen
-
-A personal, self-hosted budget app for the big picture. Instead of logging every transaction, you record recurring costs (rent, insurance, subscriptions, taxes), rough estimates for variable costs (groceries, train tickets) and your income. A short check-in a few times a year keeps the numbers current.
+![Batzen budget overview (sample data)](assets/screenshot.png)
 
 > [!NOTE]
 > Personal project, built with AI coding agents under my supervision. Review the code carefully before you use it.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Stack](#stack)
+- [Development](#development)
+- [Deployment](#deployment)
+- [Versioning](#versioning)
+- [Automation](#automation)
+- [Backups](#backups)
+- [Status](#status)
+- [License](#license)
+
+## Overview
+
+A personal, self-hosted budget app for the big picture. Instead of logging every transaction, you record recurring costs (rent, insurance, subscriptions, taxes), rough estimates for variable costs (groceries, train tickets) and your income. A short check-in a few times a year keeps the numbers current.
 
 - **Overview**: how your income splits into categories and what is left, per month or per year, as a band, a flow diagram (income → spending, saving, left over → categories and saving items) or a list. The saving rate is split into what you save on purpose (saving items) and what is simply left over
 - **Items**: every cost and income keeps a history ("from March 2025: 2'560.–"), so changes and past years stay comparable
