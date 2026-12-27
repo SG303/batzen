@@ -1,26 +1,23 @@
 name: CI
 
-# Tests every change, builds the Docker image and starts it once. Changes to main publish the
-# image to ghcr.io/sg303/batzen. A weekly rebuild picks up security fixes in the base image.
-# A new version in package.json (see "Versioning" in the README) also tags the image with the
-# version and creates the GitHub release v<version> from CHANGELOG.md.
+# Tests every change, builds the Docker image and starts it once. The "test" and "image" jobs
+# are required checks in the ruleset, so keep their names.
+# On main, a new version in package.json (see "Versioning" in the README) is published to
+# ghcr.io/sg303/batzen and released as v<version> with its notes from CHANGELOG.md. Without a
+# new version nothing is published.
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: '0 2 * * 1'
-  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
+  # Never cancel a running job on main: it may release a version. GitHub still replaces a
+  # run that is only waiting when a newer push arrives; the newer run then releases it.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
-
-env:
-  IMAGE: ghcr.io/sg303/batzen
 
 jobs:
   test:
@@ -44,9 +41,6 @@ jobs:
   image:
     needs: test
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,92 +68,78 @@ jobs:
           # A fresh database shows the setup page
           curl -fsS -o /dev/null http://localhost:3000/einrichten
 
-      - name: Check for a new release
-        id: release
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: |
-          version=$(node -p "require('./package.json').version")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          # A version is released once: its tag exists from then on and the image tag is not moved again
-          # Assigned first so that a failed query stops the step instead of looking like a new version
-          tag="$(git ls-remote --tags origin "refs/tags/v$version")"
-          if [ -z "$tag" ]; then
-            echo "new=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "new=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Tags
-        id: meta
-        if: steps.release.outcome == 'success'
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=raw,value=latest
-            type=sha,prefix=sha-
-            type=raw,value=${{ steps.release.outputs.version }},enable=${{ steps.release.outputs.new }}
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: steps.meta.outcome == 'success'
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish
-        if: steps.meta.outcome == 'success'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: COMMIT=${{ github.sha }}
-          cache-from: type=gha
-
-  # Tags a new version and publishes its release notes from CHANGELOG.md.
+  # Publishes a new version: pushes the image to GHCR as <version> and <major.minor>, then
+  # creates the tag and the GitHub release. An existing tag is never moved. The image comes
+  # first, so a failed run can simply be re-run. No build cache in this job: a poisoned cache
+  # could reach the release.
   release:
-    needs: image
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write # create the tag and the GitHub release
+      packages: write # push the image to GHCR
+    env:
+      IMAGE: ghcr.io/sg303/batzen
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check for a new version
+        id: version
         run: |
-          version=$(node -p "require('./package.json').version")
-          tag="$(git ls-remote --tags origin "refs/tags/v$version")"
-          if [ -n "$tag" ]; then
-            echo "v$version is already released"
-            exit 0
+          version="$(jq -r .version package.json)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' is not a MAJOR.MINOR.PATCH version"
+            exit 1
           fi
-          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" \
-            --notes "$(node scripts/release.js notes)" --latest
-
-  # Merges Dependabot minor and patch updates that passed (baseline v2 allowlist).
-  # Majors and updates of unknown type stay open for a human look.
-  automerge:
-    needs: image
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-      actions: write
-    steps:
-      - id: meta
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      - name: Merge
-        if: >-
-          steps.meta.outputs.update-type == 'version-update:semver-minor' ||
-          steps.meta.outputs.update-type == 'version-update:semver-patch'
+          tag="v$version"
+          # A failed query aborts the step; only an empty result means "not released".
+          existing="$(git ls-remote --tags origin "refs/tags/$tag")"
+          if [[ -n "$existing" ]]; then
+            echo "$tag is already released"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "minor=${version%.*}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Read the release notes from CHANGELOG.md
+        if: steps.version.outputs.new == 'true'
+        # Fails when the version has no notes, before anything is published
+        run: node scripts/release.js notes > "$RUNNER_TEMP/notes.md"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.version.outputs.new == 'true'
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.version.outputs.new == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and push the image
+        if: steps.version.outputs.new == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          build-args: COMMIT=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.IMAGE }}:${{ steps.version.outputs.minor }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Create the tag and the release
+        if: steps.version.outputs.new == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh pr merge "$PR" --squash --delete-branch
-          # Merges made with GITHUB_TOKEN do not trigger workflows, so publish the image explicitly
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" \
+            --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest

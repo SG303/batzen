@@ -66,13 +66,13 @@ npx drizzle-kit generate --name <change>
 
 ## Deployment
 
-Every change to `main` is tested and published as a Docker image to `ghcr.io/sg303/batzen` (tags `latest`, `sha-<commit>` and, for releases, the version, see [Versioning](#versioning)). Copy [`compose.yaml`](compose.yaml) to the server and run:
+Every release is published as a Docker image to `ghcr.io/sg303/batzen` (tags `<version>` and `<major.minor>`, see [Versioning](#versioning)). Copy [`compose.yaml`](compose.yaml) to the server and run:
 
 ```sh
 docker compose pull && docker compose up -d   # serves on port 3000, data in the volume "batzen-data"
 ```
 
-`compose.yaml` runs the release it belongs to, so the server stays on that version until you change it. To update, put the new version, e.g. `BATZEN_TAG=0.3.0`, into a file `.env` next to `compose.yaml` (or copy the current `compose.yaml`) and run the same command again. The same way, `BATZEN_TAG=0.1.0` (or `sha-1a2b3c4`) goes back to an earlier version, and `BATZEN_TAG=latest` follows every change to `main`. Before an update changes the database, the app writes a copy to `/backups/batzen-before-update-<date>T<time>.db` and keeps the newest 5 (see [Restore](#restore)).
+`compose.yaml` runs the release it belongs to, so the server stays on that version until you change it. To update, put the new version, e.g. `BATZEN_TAG=0.3.0`, into a file `.env` next to `compose.yaml` (or copy the current `compose.yaml`) and run the same command again. The same way, `BATZEN_TAG=0.1.0` goes back to an earlier version, and `BATZEN_TAG=0.3` follows the newest 0.3.x. The old tags `latest` and `sha-<commit>` still exist but are no longer updated. Before an update changes the database, the app writes a copy to `/backups/batzen-before-update-<date>T<time>.db` and keeps the newest 5 (see [Restore](#restore)).
 
 To build the image from a checkout instead: `docker compose -f compose.yaml -f compose.build.yaml up -d --build`.
 
@@ -91,15 +91,15 @@ Batzen follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and ke
 
 - `package.json` is the single source of truth for the version. Version 0.x means the app is still evolving; bump to 1.0.0 once the data format and the export are considered stable.
 - **MAJOR**: incompatible change (e.g. an export format that older versions cannot read, a manual migration step). **MINOR**: new feature. **PATCH**: bug fix or small improvement.
-- Every user-visible change adds a line under `## [Unreleased]` in `CHANGELOG.md` (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), written for users. Refactoring, tests, CI and automatic dependency updates stay out.
+- Every user-visible change adds a line under `## [Unreleased]` in `CHANGELOG.md` (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), written for users. Refactoring, tests, CI and automatic dependency updates stay out. For a patch release that only ships merged updates, add one line that says so.
 - To release, run `npm run release -- <major|minor|patch>`. It moves `[Unreleased]` into a dated section, updates the compare links and bumps `package.json` and `package-lock.json` and sets the new version as the default image tag in `compose.yaml`. Commit the four files in the pull request that contains the change.
-- When that pull request reaches `main`, CI publishes the image as `ghcr.io/sg303/batzen:<version>` (next to `latest` and `sha-<commit>`), creates the git tag `v<version>` and a GitHub release with the changelog section as notes. A version is released once; later builds never move its tag.
+- When that pull request reaches `main`, CI publishes the image as `ghcr.io/sg303/batzen:<version>` and `:<major.minor>`, then creates the git tag `v<version>` and a GitHub release with the changelog section as notes. A version is released once; its git tag is never moved. If the run fails, re-run it.
 - A test fails if `package.json`, `package-lock.json`, `CHANGELOG.md` and `compose.yaml` disagree about the current version.
 
 ## Automation
 
-- **CI** (`.github/workflows/ci.yml`): every push and pull request runs the type check and the tests, builds the image and starts it once (it must turn healthy and serve the setup page). On `main` the image is published. A weekly rebuild on Monday night picks up security fixes in the Node base image.
-- **Dependabot** (`.github/dependabot.yml`): checks npm packages, the base image and the GitHub Actions every Sunday evening. Minor and patch updates are merged automatically once CI passes, which publishes a new image. Major updates stay open as pull requests and need a manual look.
+- **CI** (`.github/workflows/ci.yml`): every push and pull request runs the type check and the tests, builds the image and starts it once (it must turn healthy and serve the setup page). On `main` a new version in `package.json` is released; without one nothing is published.
+- **Dependabot** (`.github/dependabot.yml`): checks npm packages, the base image and the GitHub Actions every Sunday evening. Minor and patch updates are merged automatically once the required checks pass (`.github/workflows/dependabot-auto-merge.yml`). They reach the server with the next release. Major updates stay open as pull requests and need a manual look.
 
 ## Backups
 
@@ -125,7 +125,7 @@ docker compose run --rm --no-deps batzen sh -c 'cp /backups/batzen-2026-10-27.db
 docker compose start batzen
 ```
 
-**After an update that went wrong**: pin the previous image first (`BATZEN_TAG=sha-…` in `.env`, see [Deployment](#deployment)), otherwise the new version migrates the database again on start. Then restore the copy from before the update with the commands above, using `batzen-before-update-….db` instead of the nightly file.
+**After an update that went wrong**: pin the previous image first (e.g. `BATZEN_TAG=0.2.4` in `.env`, see [Deployment](#deployment)), otherwise the new version migrates the database again on start. Then restore the copy from before the update with the commands above, using `batzen-before-update-….db` instead of the nightly file.
 
 ## Status
 

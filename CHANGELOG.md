@@ -4,6 +4,10 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- Docker images are now published only for releases, as `<version>` (e.g. `0.3.0`) and `<major.minor>` (e.g. `0.3`, always the newest 0.3.x). The tag `latest` is no longer updated and there are no new `sha-…` tags; existing tags stay available. If your `.env` has `BATZEN_TAG=latest`, set a version instead, otherwise you get no more updates.
+
 ## [0.2.4] - 2026-11-15
 
 ### Changed
