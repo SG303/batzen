@@ -81,7 +81,9 @@ jobs:
           version=$(node -p "require('./package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           # A version is released once: its tag exists from then on and the image tag is not moved again
-          if [ -z "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+          # Assigned first so that a failed query stops the step instead of looking like a new version
+          tag="$(git ls-remote --tags origin "refs/tags/v$version")"
+          if [ -z "$tag" ]; then
             echo "new=true" >> "$GITHUB_OUTPUT"
           else
             echo "new=false" >> "$GITHUB_OUTPUT"
@@ -129,7 +131,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version=$(node -p "require('./package.json').version")
-          if [ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+          tag="$(git ls-remote --tags origin "refs/tags/v$version")"
+          if [ -n "$tag" ]; then
             echo "v$version is already released"
             exit 0
           fi
