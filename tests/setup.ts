@@ -17,3 +17,15 @@ export async function createAccount(request: APIRequestContext) {
 	});
 	if (!response.ok() || existsSync(file)) throw new Error('The account could not be created');
 }
+
+/** Revokes all API keys, so they do not show up in other tests. */
+export async function revokeKeys(request: APIRequestContext) {
+	await request.post('/anmelden', { form: credentials, headers: { origin } });
+	const { nodes } = await (await request.get('/einstellungen/__data.json')).json();
+	const data = nodes.at(-1).data as unknown[];
+	const keys = data[(data[0] as { keys: number }).keys] as number[];
+	for (const key of keys) {
+		const id = data[(data[key] as { id: number }).id];
+		await request.post('/einstellungen?/revokeKey', { form: { id: String(id) }, headers: { origin } });
+	}
+}

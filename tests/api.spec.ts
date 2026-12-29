@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { createAccount, credentials, origin } from './setup';
+import { createAccount, credentials, origin, revokeKeys } from './setup';
 
 const headers = { origin };
 const signIn = (request: APIRequestContext, form = credentials) => request.post('/anmelden', { form, headers });
@@ -18,6 +18,8 @@ async function create(page: Page, name: string): Promise<string> {
 }
 
 test.beforeAll(({ request }) => createAccount(request));
+test.afterAll(({ request }) => revokeKeys(request));
+
 test.beforeEach(async ({ page }) => {
 	await signIn(page.request);
 	await page.request.post('/einstellungen?/sample', { headers, form: {} });
