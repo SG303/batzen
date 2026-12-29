@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Docker smoke test: builds the image (unless IMAGE is set and SKIP_BUILD=1), starts it with
-# compose.yaml and checks the health check, the setup page, the user, the hardening, saving data, a backup,
-# that the data survives a new container and that an invalid setting stops the start. Uses its own
-# compose project and volumes, never a .env file.
+# compose.yaml and checks the health check, the setup page, the user, the hardening, saving data, a backup and
+# that the data survives a new container. Uses its own compose project and volumes, never a .env file.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -99,6 +98,7 @@ echo "ok: saves data and writes a backup"
 start
 [ "$(items)" = "$before" ] || fail "the data did not survive a new container"
 echo "ok: login and data survive a new container"
+# An invalid setting stops the start instead of running with a default
 compose stop --timeout 5 >/dev/null 2>&1
 invalid="$(BACKUP_KEEP=not-a-number compose run -d --no-deps batzen 2>/dev/null)" || fail "cannot run the container"
 status="$(timeout 30 docker wait "$invalid")" || status="none, it keeps running"
