@@ -219,7 +219,15 @@
 
 <Topic group="settings" title={t.settings.account} answer={data.user.username}>
 	<div class="space-y-8">
-		<p class="meta">{t.settings.loggedInAs(data.user.username)}</p>
+		<div>
+			<p>{t.settings.loggedInAs(data.user.username)}</p>
+			<p class="meta mt-1">{t.settings.stayHint(data.sessionDays)}</p>
+			{#if data.otherDevices > 0}
+				<form method="post" action="?/signOutOthers" use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'success') notify(t.settings.othersSignedOut); }}>
+					<button class="textbtn mt-1">{t.settings.signOutOthers(data.otherDevices)}</button>
+				</form>
+			{/if}
+		</div>
 		<form method="post" action="?/changePassword" use:enhance class="max-w-sm space-y-4">
 			<div>
 				<label class="label" for="current">{t.settings.currentPassword}</label>

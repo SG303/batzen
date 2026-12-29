@@ -16,11 +16,17 @@ describe('readConfig', () => {
 		expect(readConfig({}, 'Europe/Zurich')).toEqual({
 			databasePath: 'data/batzen.db',
 			migrationsPath: 'drizzle',
+			setupCodePath: 'data/setup-code',
 			backupDir: null,
 			preUpdateDir: 'data/backups',
 			backupHour: 3,
 			backupKeep: 30
 		});
+	});
+
+	it('puts the setup code next to the database', () => {
+		expect(readConfig({ DATABASE_PATH: '/data/batzen.db' }, 'Europe/Zurich').setupCodePath).toBe('/data/setup-code');
+		expect(readConfig({ DATABASE_PATH: ':memory:' }, 'Europe/Zurich').setupCodePath).toBe('data/setup-code');
 	});
 
 	it('accepts the settings of the Docker image', () => {

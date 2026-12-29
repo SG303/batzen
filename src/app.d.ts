@@ -16,7 +16,7 @@ declare global {
 			theme: import('#lib/theme.ts').Theme;
 			/** Privacy mode, see privacy.svelte.ts */
 			privacy: boolean;
-			user: (import('#lib/server/auth.ts').User & { sessionId: string }) | null;
+			user: import('#lib/server/auth.ts').SignedIn | null;
 		}
 	}
 }

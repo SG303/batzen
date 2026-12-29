@@ -4,6 +4,21 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- "Andere Geräte abmelden" under Settings > Konto logs out every other device at once.
+
+### Changed
+
+- **You have to log in once more after the update**, on every device, with the same username and password. Account and data stay as they are.
+- You now stay logged in as long as you open the app at least every 90 days on a device, instead of 30.
+- A new installation needs a one-time code from the server for the first account, so nobody else in the network can create it before you. It is in the file `setup-code` next to the database: `docker compose exec batzen cat /data/setup-code`. Existing installations are not affected.
+
+### Security
+
+- If the password is changed or reset at the very moment someone logs in with the old one, the old one no longer gets in. The same goes for changing the password and adding or deleting users.
+- The cookie of the login has its own name, so other apps on the same server address can no longer overwrite it.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

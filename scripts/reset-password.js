@@ -34,7 +34,7 @@ const stored = ['scrypt', N, r, p, salt.toString('base64'), hash.toString('base6
 db.transaction(() => {
 	db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(stored, user.id);
 	db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
-})();
+}).immediate();
 
 console.log(`New password for "${username}": ${password}`);
 console.log('Log in with it and change it under Einstellungen > Konto.');

@@ -7,8 +7,14 @@ import { firstUserMonth, hasUsers, SESSION_COOKIE, validateSession } from '#lib/
 import { startBackups } from '#lib/server/backup.ts';
 import { requestLang } from '#lib/server/lang.ts';
 import { log } from '#lib/server/log.ts';
+import { createSetupCode, removeSetupCode } from '#lib/server/setup-code.ts';
 
-export const init: ServerInit = () => startBackups();
+export const init: ServerInit = () => {
+	// Only the path: the code is a secret and the log must not contain any
+	if (hasUsers()) removeSetupCode();
+	else log.info(`No account yet, the one-time code for the first one is in ${createSetupCode()}`);
+	startBackups();
+};
 
 /** Logs unexpected errors in the format of the other log lines; the browser only gets "Internal Error". */
 export const handleError: HandleServerError = ({ kind, error, event }) => {

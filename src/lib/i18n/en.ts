@@ -204,6 +204,9 @@ export const en: Texts = {
 	setup: {
 		title: 'Set up your account',
 		intro: 'You will use it to log in from now on. Any entries you already have are kept.',
+		code: 'One-time code from the server',
+		codePlaceholder: 'ABCD-2345',
+		codeHint: 'It is in the file “setup-code” next to the database and only works for the first account.',
 		passwordHint: 'At least 10 characters.',
 		repeat: 'Repeat password',
 		submit: 'Create account'
@@ -752,6 +755,9 @@ export const en: Texts = {
 
 		account: 'Account',
 		loggedInAs: (username) => `Logged in as ${username}.`,
+		stayHint: (days) => `You stay logged in as long as you open Batzen at least every ${days} days.`,
+		signOutOthers: (n) => `Log out ${count(n, 'other device', 'other devices')}`,
+		othersSignedOut: 'Other devices logged out',
 		currentPassword: 'Current password',
 		newPassword: 'New password',
 		newPasswordHint: 'At least 10 characters. Other devices are logged out afterwards.',
@@ -797,6 +803,7 @@ export const en: Texts = {
 
 		tooManyAttempts: ({ seconds }) => `Too many failed attempts. Try again in ${count(seconds, 'second', 'seconds')}.`,
 		loginWrong: 'Wrong username or password.',
+		setupCodeWrong: 'The one-time code is wrong.',
 		usernameInvalid: 'The username needs 2 to 32 characters: letters a–z, digits, full stop, hyphen or underscore.',
 		passwordTooShort: ({ min }) => `The password needs at least ${min} characters.`,
 		passwordTooLong: 'The password can have at most 200 characters.',

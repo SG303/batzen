@@ -37,7 +37,7 @@ A personal, self-hosted budget app for the big picture. Instead of logging every
 - **History**: year-over-year chart, lifestyle check (does spending grow faster than income?), table per year, and a printable year review (income, spending, saving rate, assets, biggest changes, check-in notes) to print or save as PDF
 - **Check-in**: a reminder in the overview and a dot in the navigation once the last check-in is five months old. Walk through all items and asset balances, confirm or change them, and confirm the contributions to linked assets; pick a past month to backfill earlier years
 - **Backups**: a copy of the database every night, the last 30 are kept; JSON export and restore under Settings
-- **Login**: on first start you create an account; further accounts can be added under Settings. All accounts share the same budget. Sessions last 30 days and extend while you use the app
+- **Login**: on first start you create an account with a one-time code from the server; further accounts can be added under Settings. All accounts share the same budget. You stay logged in on a device as long as you open the app at least every 90 days; other devices can be logged out under Settings > Konto
 - **Undo**: deleting an entry offers "Rückgängig", which brings it back with its whole history and links
 - **Privacy mode**: one tap on the eye at the top of the page hides every amount, e.g. when someone looks at your phone. Kept per device
 - **German and English**: switch under Settings, on the phone under "More", and on the login page. Without a choice the app follows the browser; a budget started in 2026 or earlier, when there was only German, stays German. What you enter yourself, the addresses of the pages and the sample data are not translated
@@ -83,7 +83,13 @@ The app checks its settings at startup. With an invalid one it does not start, a
 
 To build the image from a checkout instead: `docker compose -f compose.yaml -f compose.build.yaml up -d --build`.
 
-On first start the app asks you to create an account. The login keeps other people in your network out; it is not meant for the open internet. Run the app only inside a private network (e.g. Tailscale).
+On first start the app asks you to create an account. So that nobody else in the network can do it before you, this needs a one-time code from a file next to the database, which is deleted afterwards:
+
+```sh
+docker compose exec batzen cat /data/setup-code
+```
+
+The login keeps other people in your network out; it is not meant for the open internet. Run the app only inside a private network (e.g. Tailscale).
 
 For monitoring, `GET /api/health` needs no login and answers `{"status":"ok","version":"1.2.3"}`, or status 503 when the database does not respond. The container health check uses it too.
 

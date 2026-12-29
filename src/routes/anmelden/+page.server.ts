@@ -1,10 +1,9 @@
 import { fail, redirect } from '@sveltejs/kit';
 import {
 	attemptKeys,
-	authenticate,
 	clearFailures,
-	createSession,
 	hasUsers,
+	login,
 	normalizeUsername,
 	setSessionCookie,
 	takeAttempt
@@ -36,11 +35,11 @@ export const actions: Actions = {
 			return fail(429, { username, error: { code: 'tooManyAttempts', seconds: wait } satisfies Message });
 		}
 
-		const user = await authenticate(username, password);
-		if (!user) return fail(400, { username, error: { code: 'loginWrong' } satisfies Message });
+		const session = await login(username, password);
+		if (!session) return fail(400, { username, error: { code: 'loginWrong' } satisfies Message });
 
 		clearFailures(keys);
-		setSessionCookie(cookies, request, createSession(user.id));
+		setSessionCookie(cookies, request, session);
 		redirect(303, target(url));
 	}
 };

@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createAccount, credentials, origin } from './setup';
 
-const origin = 'http://127.0.0.1:4175';
-const credentials = { username: 'regression', password: 'regression-password-123' };
 const version = { id: 1, from: '2024-01', amount: 210_000, interval: 'yearly', share: 50, dueMonth: 3, note: null, ended: false };
 /** Made-up budget with English names, so every German word on a page comes from the app */
 const budget = {
@@ -29,7 +28,7 @@ const choose = (page: Page, name: 'Deutsch' | 'English') => page.getByRole('radi
 const useEnglish = (page: Page) => page.context().addCookies([{ name: 'lang', value: 'en', url: origin }]);
 
 test.beforeAll(async ({ request }) => {
-	await request.post('/einrichten', { form: { ...credentials, repeat: credentials.password }, headers: { origin } });
+	await createAccount(request);
 });
 
 test.beforeEach(async ({ page }) => {

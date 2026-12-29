@@ -1,7 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { createAccount, credentials, origin } from './setup';
 
-const origin = 'http://127.0.0.1:4175';
-const credentials = { username: 'regression', password: 'regression-password-123' };
 const category = { id: 1, name: 'Test', color: 1, sort: 1 };
 const base = { categories: [category], items: [], incomes: [], assets: [], checkIns: [], goals: [], scenarios: [] };
 const version = { id: 1, from: '2020-01', amount: 10000, interval: 'monthly', share: 100, dueMonth: null, note: 'First', ended: false };
@@ -21,7 +20,7 @@ async function restore(request: APIRequestContext, data: object) {
 }
 
 test.beforeAll(async ({ request }) => {
-	await post(request, '/einrichten', { ...credentials, repeat: credentials.password });
+	await createAccount(request);
 });
 
 test.beforeEach(async ({ page }) => {

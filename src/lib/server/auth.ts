@@ -1,17 +1,24 @@
 import type { Cookies } from '@sveltejs/kit';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { and, asc, eq, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, lt, ne } from 'drizzle-orm';
 import type { Message } from '#lib/i18n/index.ts';
 import { db, schema } from './db';
 
 const { users, sessions } = schema;
 
 export type User = { id: number; username: string };
+export type SignedIn = User & { sessionId: string };
 
-export const SESSION_COOKIE = 'session';
-/** A session ends after 30 days without use. */
-const SESSION_DAYS = 30;
+/** Takes the write lock at once, so nothing changes between a check inside and the write that relies on it. */
+const exclusively = <T>(run: () => T): T => db.transaction(run, { behavior: 'immediate' });
+
+/** Named after the app, because all ports of a host share their cookies. */
+export const SESSION_COOKIE = 'batzen_session';
+/** Name up to 0.4; another app on the same host may use it as well. */
+const OLD_SESSION_COOKIE = 'session';
+/** A session ends after this many days without use. */
+export const SESSION_DAYS = 90;
 const DAY = 24 * 60 * 60 * 1000;
 /** Browsers cap cookie lifetime at 400 days; the server-side expiry is what counts. */
 const COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
@@ -91,14 +98,8 @@ export function listUsers() {
 		.all();
 }
 
-/**
- * Returns the new user's id, or null when the name is taken. With `first`, only succeeds while
- * no user exists (first-run setup).
- */
-export async function createUser(username: string, password: string, first = false): Promise<number | null> {
-	const passwordHash = await hashPassword(password);
-	// Checked after hashing, right before the synchronous insert, so two setups cannot both win.
-	if (first && hasUsers()) return null;
+/** Inserts a user and returns the id, or null when the name is taken. */
+function insertUser(username: string, passwordHash: string): number | null {
 	const row = db
 		.insert(users)
 		.values({ username, passwordHash, createdAt: new Date().toISOString() })
@@ -108,32 +109,77 @@ export async function createUser(username: string, password: string, first = fal
 	return row?.id ?? null;
 }
 
-/** Deletes a user unless it is the last one. Their sessions go with them. */
-export function deleteUser(id: number): boolean {
-	return db.transaction((tx) => {
-		const count = tx.select({ n: sql<number>`count(*)` }).from(users).get()?.n ?? 0;
-		if (count <= 1) return false;
-		return tx.delete(users).where(eq(users.id, id)).run().changes > 0;
+/** Creates the first account and its session. Null when there already is one, also with two attempts at once. */
+export async function createFirstUser(username: string, password: string): Promise<{ id: number; token: string } | null> {
+	const passwordHash = await hashPassword(password);
+	return exclusively(() => {
+		const id = hasUsers() ? null : insertUser(username, passwordHash);
+		return id === null ? null : { id, token: createSession(id) };
 	});
 }
 
-export async function setPassword(userId: number, password: string) {
-	const passwordHash = await hashPassword(password);
-	db.update(users).set({ passwordHash }).where(eq(users.id, userId)).run();
-}
-
-/** Checks username and password. Returns the user on success. */
-export async function authenticate(username: string, password: string): Promise<User | null> {
+/** Checks username and password and returns the token of a new session, or null. */
+export async function login(username: string, password: string): Promise<string | null> {
 	const row = db.select().from(users).where(eq(users.username, username)).get();
 	const ok = await verifyPassword(password, row?.passwordHash ?? (await dummyHash));
 	if (!row || !ok) return null;
-	db.update(users).set({ lastLoginAt: new Date().toISOString() }).where(eq(users.id, row.id)).run();
-	return { id: row.id, username: row.username };
+	// The password may have been changed or reset during the check: only the checked hash counts
+	return exclusively(() => {
+		const { changes } = db
+			.update(users)
+			.set({ lastLoginAt: new Date().toISOString() })
+			.where(and(eq(users.id, row.id), eq(users.passwordHash, row.passwordHash)))
+			.run();
+		return changes ? createSession(row.id) : null;
+	});
 }
 
-export async function checkUserPassword(userId: number, password: string): Promise<boolean> {
-	const row = db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, userId)).get();
-	return !!row && (await verifyPassword(password, row.hash));
+export type Confirmed<T> = { done: T } | 'wrong' | { wait: number };
+
+/**
+ * Runs a sensitive change after checking the own password, throttled like the login. The change happens
+ * only if the password and the session are still the same as when they were checked.
+ */
+async function confirmed<T>(user: SignedIn, client: string, password: string, run: () => T): Promise<Confirmed<T>> {
+	const keys = attemptKeys(client, user.username);
+	const wait = takeAttempt(keys);
+	if (wait) return { wait };
+	const row = db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, user.id)).get();
+	if (!row || !(await verifyPassword(password, row.hash))) return 'wrong';
+	const result = exclusively((): Confirmed<T> => {
+		const same = db
+			.select({ id: users.id })
+			.from(users)
+			.innerJoin(sessions, and(eq(sessions.userId, users.id), eq(sessions.id, user.sessionId)))
+			.where(and(eq(users.id, user.id), eq(users.passwordHash, row.hash)))
+			.get();
+		return same ? { done: run() } : 'wrong';
+	});
+	if (result !== 'wrong') clearFailures(keys);
+	return result;
+}
+
+/** Changes the own password and signs out all other devices. */
+export async function changePassword(user: SignedIn, client: string, current: string, password: string): Promise<Confirmed<void>> {
+	const passwordHash = await hashPassword(password);
+	return confirmed(user, client, current, () => {
+		db.update(users).set({ passwordHash }).where(eq(users.id, user.id)).run();
+		deleteOtherSessions(user);
+	});
+}
+
+/** Adds an account; `done` is false when the name is taken. */
+export async function addUser(user: SignedIn, client: string, current: string, username: string, password: string): Promise<Confirmed<boolean>> {
+	const passwordHash = await hashPassword(password);
+	return confirmed(user, client, current, () => insertUser(username, passwordHash) !== null);
+}
+
+/** Deletes an account with its sessions; `done` is false when it is the last one or unknown. */
+export async function deleteUser(user: SignedIn, client: string, current: string, id: number): Promise<Confirmed<boolean>> {
+	return confirmed(user, client, current, () => {
+		const { n } = db.select({ n: count() }).from(users).get()!;
+		return n > 1 && db.delete(users).where(eq(users.id, id)).run().changes > 0;
+	});
 }
 
 // Sessions
@@ -141,7 +187,7 @@ export async function checkUserPassword(userId: number, password: string): Promi
 const sessionId = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** Creates a session and returns the token for the cookie. */
-export function createSession(userId: number): string {
+function createSession(userId: number): string {
 	const token = randomBytes(32).toString('base64url');
 	db.delete(sessions).where(lt(sessions.expiresAt, Date.now())).run();
 	db.insert(sessions)
@@ -151,7 +197,7 @@ export function createSession(userId: number): string {
 }
 
 /** Returns the session's user and extends the session, or null when it is unknown or expired. */
-export function validateSession(token: string): (User & { sessionId: string }) | null {
+export function validateSession(token: string): SignedIn | null {
 	const id = sessionId(token);
 	const row = db
 		.select({ id: users.id, username: users.username, expiresAt: sessions.expiresAt })
@@ -177,11 +223,15 @@ export function deleteSession(id: string) {
 	db.delete(sessions).where(eq(sessions.id, id)).run();
 }
 
-/** Logs a user out everywhere, optionally keeping the current session. */
-export function deleteOtherSessions(userId: number, keepId?: string) {
-	db.delete(sessions)
-		.where(keepId ? and(eq(sessions.userId, userId), ne(sessions.id, keepId)) : eq(sessions.userId, userId))
-		.run();
+/** Signs out every other device of the user. */
+export function deleteOtherSessions(user: SignedIn) {
+	db.delete(sessions).where(and(eq(sessions.userId, user.id), ne(sessions.id, user.sessionId))).run();
+}
+
+/** On how many other devices the user is signed in */
+export function otherSessions(user: SignedIn): number {
+	const others = and(eq(sessions.userId, user.id), ne(sessions.id, user.sessionId), gte(sessions.expiresAt, Date.now()));
+	return db.select({ n: count() }).from(sessions).where(others).get()!.n;
 }
 
 /**
@@ -196,6 +246,11 @@ function cookieOptions(request: Request) {
 
 export function setSessionCookie(cookies: Cookies, request: Request, token: string) {
 	cookies.set(SESSION_COOKIE, token, { ...cookieOptions(request), maxAge: COOKIE_MAX_AGE });
+	// Tidies up after an update from 0.4: ends the session of the old cookie, if it is one of this app
+	const old = cookies.get(OLD_SESSION_COOKIE);
+	if (old && db.delete(sessions).where(eq(sessions.id, sessionId(old))).run().changes) {
+		cookies.delete(OLD_SESSION_COOKIE, cookieOptions(request));
+	}
 }
 
 export function clearSessionCookie(cookies: Cookies, request: Request) {
@@ -261,18 +316,4 @@ export function takeAttempt(keys: string[], now = Date.now()): number {
 
 export function clearFailures(keys: string[]) {
 	for (const key of keys) failures.delete(key);
-}
-
-/** Checks the password of a signed-in user before a sensitive change, throttled like the login. */
-export async function confirmPassword(
-	user: User,
-	client: string,
-	password: string
-): Promise<'ok' | 'wrong' | { wait: number }> {
-	const keys = attemptKeys(client, user.username);
-	const wait = takeAttempt(keys);
-	if (wait) return { wait };
-	if (!(await checkUserPassword(user.id, password))) return 'wrong';
-	clearFailures(keys);
-	return 'ok';
 }
