@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import ArrowUp from '@lucide/svelte/icons/chevron-up';
 	import ArrowDown from '@lucide/svelte/icons/chevron-down';
@@ -8,10 +9,11 @@
 	import Head from '#lib/components/Head.svelte';
 	import LanguageChoice from '#lib/components/LanguageChoice.svelte';
 	import ThemeChoice from '#lib/components/ThemeChoice.svelte';
+	import { ensureLogin } from '#lib/requests.ts';
 	import { theme } from '#lib/theme.svelte.ts';
 	import { catColor, PALETTE_SIZE } from '#lib/categories.ts';
 	import type { PageProps } from './$types';
-	import { messageText, useTexts } from '#lib/i18n/index.ts';
+	import { failureText, messageText, useTexts, type Message } from '#lib/i18n/index.ts';
 
 	const t = useTexts();
 
@@ -31,11 +33,25 @@
 		if (failedDelete) deleting = failedDelete;
 	});
 
+	// The login was put off: the forms here have no common place for it
+	$effect(() => {
+		const failed = form && 'error' in form ? (form as { error: Message }) : null;
+		// notify() counts, which must not run this again
+		if (failed) untrack(() => notify(failureText(t, failed)));
+	});
+
 	/** Focuses the password field of the delete confirmation once it is shown. */
 	const autofocus = (node: HTMLInputElement) => node.focus();
 
 	const date = (iso: string) => t.date(new Date(iso));
 	const time = (iso: string) => t.time(new Date(iso));
+
+	/** Without a login the browser would show the login page instead of downloading */
+	async function exportFile(e: MouseEvent) {
+		if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+		e.preventDefault();
+		if (await ensureLogin()) location.assign('/export');
+	}
 
 	const backup = $derived(data.backup);
 	/** A nightly backup older than two days means something stopped working. */
@@ -161,7 +177,7 @@
 			{/if}
 		</div>
 		<div>
-			<a href="/export" class="btn" download>{t.settings.export}</a>
+			<a href="/export" class="btn" data-sveltekit-reload onclick={exportFile}>{t.settings.export}</a>
 		</div>
 		<div>
 			<p class="read soft">

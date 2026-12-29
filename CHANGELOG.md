@@ -6,6 +6,7 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ### Added
 
+- When your login has expired, you now log in over the open page and continue right there: a half finished check-in or an open form is kept and then saved once. Until now what you had typed was lost.
 - "Andere Geräte abmelden" under Settings > Konto logs out every other device at once.
 
 ### Changed
@@ -13,6 +14,11 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 - **You have to log in once more after the update**, on every device, with the same username and password. Account and data stay as they are.
 - You now stay logged in as long as you open the app at least every 90 days on a device, instead of 30.
 - A new installation needs a one-time code from the server for the first account, so nobody else in the network can create it before you. It is in the file `setup-code` next to the database: `docker compose exec batzen cat /data/setup-code`. Existing installations are not affected.
+
+### Fixed
+
+- With an expired login the export saved the login page as a file. It now asks for the login first.
+- When a check-in note could not be saved, the app left the page and the text was gone. It now stays.
 
 ### Security
 

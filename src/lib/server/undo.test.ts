@@ -19,7 +19,12 @@ const remove = (run: () => unknown) => undoable(ME, { code: 'deleted' }, run);
 const takeBack = () => undo(ME, pendingUndo(ME)!.token);
 const byName = <T extends { name: string }>(list: T[], name: string) => list.find((x) => x.name === name)!;
 
-beforeEach(() => loadSample());
+beforeEach(() => {
+	loadSample();
+	db.delete(schema.users).run();
+	db.insert(schema.users).values({ id: 1, username: 'me', passwordHash: '-', createdAt: '2026-01-01' }).run();
+	db.insert(schema.sessions).values({ id: ME, userId: 1, expiresAt: Date.now() + 60_000 }).run();
+});
 afterEach(() => {
 	dropUndo(ME);
 	vi.useRealTimers();
@@ -116,6 +121,18 @@ describe('undo', () => {
 		expect(undo(ME, token)).toBe('restored');
 		expect(undo(ME, token)).toBe('gone');
 		expect(repo.loadData().goals.map((g) => g.name)).toEqual([second.name]);
+	});
+
+	it('still works from a new session once the one that deleted has ended', () => {
+		const names = () => repo.loadData().goals.map((g) => g.name);
+		const before = names();
+		remove(() => repo.deleteGoal(repo.loadData().goals[0].id));
+		const { token } = pendingUndo(ME)!;
+		expect(undo('new', token)).toBe('gone');
+		db.update(schema.sessions).set({ expiresAt: Date.now() - 1 }).run();
+		expect(undo('new', 'another-token')).toBe('gone');
+		expect(undo('new', token)).toBe('restored');
+		expect(names()).toEqual(before);
 	});
 
 	it('forgets the deletion after ten minutes, when closed and when all data is replaced', () => {

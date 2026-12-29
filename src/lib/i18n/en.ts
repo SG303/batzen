@@ -201,6 +201,15 @@ export const en: Texts = {
 		submit: 'Log in'
 	},
 
+	session: {
+		title: 'Please log in again',
+		text: 'Your login has expired. After logging in you continue right here, nothing is lost.',
+		other: (now, before) => `“${now}” is now logged in in this browser. Log in as “${before}” to continue right here.`,
+		otherHint: 'With another user the page is loaded again. Anything you have not saved here is then lost.',
+		later: 'Later',
+		unreachable: 'The server does not answer. Please try again.'
+	},
+
 	setup: {
 		title: 'Set up your account',
 		intro: 'You will use it to log in from now on. Any entries you already have are kept.',
@@ -802,6 +811,7 @@ export const en: Texts = {
 		categoryInUse: 'This category is still used by items or a scenario. Change those first.',
 
 		tooManyAttempts: ({ seconds }) => `Too many failed attempts. Try again in ${count(seconds, 'second', 'seconds')}.`,
+		signedOut: 'Not saved, because you are not logged in. Everything is still here.',
 		loginWrong: 'Wrong username or password.',
 		setupCodeWrong: 'The one-time code is wrong.',
 		usernameInvalid: 'The username needs 2 to 32 characters: letters a–z, digits, full stop, hyphen or underscore.',

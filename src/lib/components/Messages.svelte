@@ -46,17 +46,13 @@
 		if (page.url.pathname !== shownOn || chrome.focus) untrack(() => offer && drop(offer.token));
 	});
 
-	const post = (fields: Record<string, string>) =>
-		fetch('/rueckgaengig', { method: 'POST', body: new URLSearchParams(fields) });
-
 	/** The buttons disappear once used: continue from the start of the page instead of nowhere */
 	const leave = () => document.getElementById('inhalt')?.focus({ preventScroll: true });
 
 	function drop(token: string) {
 		closed = token;
-		post({ token, drop: '1' }).catch(() => {
-			// Only tidies up; the server forgets the offer by itself
-		});
+		// Only tidies up, the server forgets the offer by itself: never a reason to ask for the login
+		navigator.sendBeacon('/rueckgaengig', new URLSearchParams({ token, drop: '1' }));
 	}
 
 	async function takeBack(token: string) {
@@ -64,10 +60,15 @@
 		leave();
 		let result = 'failed';
 		try {
-			const response = await post({ token });
+			const response = await fetch('/rueckgaengig', { method: 'POST', body: new URLSearchParams({ token }) });
 			result = (await response.json()).result;
 		} catch {
-			// Offline or signed out: reported below
+			// Offline: reported below
+		}
+		if (result === 'signedOut') {
+			// The login was put off; the offer stays
+			closed = '';
+			return;
 		}
 		await invalidateAll();
 		await tick();

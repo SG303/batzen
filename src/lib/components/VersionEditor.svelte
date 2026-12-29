@@ -105,7 +105,8 @@
 	const remove =
 		(id: number): SubmitFunction =>
 		() =>
-		async ({ update }) => {
+		async ({ result, update }) => {
+			if (result.type === 'failure') return notify(failureText(t, result.data));
 			if (mode?.kind === 'edit' && mode.version.id === id) open(null);
 			await update({ reset: false });
 		};

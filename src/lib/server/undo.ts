@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq, gte, sql } from 'drizzle-orm';
+import { and, eq, gte, sql } from 'drizzle-orm';
 import type { Message } from '#lib/i18n/index.ts';
 import { db, schema } from './db';
 
@@ -85,6 +85,9 @@ export function pendingUndo(sessionId: string): { token: string; label: Message 
 	return deletion ? { token: deletion.token, label: deletion.label } : null;
 }
 
+const isRunning = (sessionId: string) =>
+	!!db.select({ id: schema.sessions.id }).from(schema.sessions).where(and(eq(schema.sessions.id, sessionId), gte(schema.sessions.expiresAt, Date.now()))).get();
+
 class Conflict extends Error {}
 
 /**
@@ -92,9 +95,10 @@ class Conflict extends Error {}
  * something it belongs to has changed since, then nothing is written.
  */
 export function undo(sessionId: string, token: string): 'restored' | 'gone' | 'conflict' {
-	const deletion = deletions.get(sessionId);
-	if (deletion?.token !== token) return 'gone';
-	dropUndo(sessionId);
+	const [owner, deletion] = [...deletions].find(([, d]) => d.token === token) ?? [];
+	// Only the own session, or one that has ended: after logging in again it is a new one
+	if (!owner || !deletion || (owner !== sessionId && isRunning(owner))) return 'gone';
+	dropUndo(owner);
 	try {
 		db.transaction((tx) => {
 			if (deletion.emptiedCategories) tx.delete(schema.categories).run();

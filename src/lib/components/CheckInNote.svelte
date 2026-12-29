@@ -4,7 +4,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { guardUnsaved } from '#lib/unsaved.ts';
 	import { type CheckIn } from '#lib/domain.ts';
-	import { useTexts } from '#lib/i18n/index.ts';
+	import { failureText, useTexts } from '#lib/i18n/index.ts';
 
 	const t = useTexts();
 
@@ -33,11 +33,12 @@
 			oninput={() => (dirty = true)}
 			use:enhance={() =>
 				async ({ result, update }) => {
-					if (result.type !== 'failure') dirty = false;
-					// The action belongs to /check-in; update() would go there after saving
+					// Stay here with the text; update() would go to /check-in, where the action belongs
+					if (result.type === 'failure') return notify(failureText(t, result.data));
+					dirty = false;
 					if (result.type === 'success') await invalidateAll();
 					else await update({ reset: false });
-					if (result.type !== 'failure') stop();
+					stop();
 					if (result.type === 'success') notify(t.common.saved);
 				}}
 		>

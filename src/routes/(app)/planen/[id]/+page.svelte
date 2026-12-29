@@ -96,7 +96,8 @@
 		method="post"
 		action="?/deleteChange"
 		use:enhance={() =>
-			async ({ update }) => {
+			async ({ result, update }) => {
+				if (result.type === 'failure') return notify(failureText(t, result.data));
 				sheetDirty = false;
 				await update({ reset: false });
 			}}
