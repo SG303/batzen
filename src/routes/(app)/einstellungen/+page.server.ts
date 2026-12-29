@@ -12,22 +12,29 @@ import { parseExport, restoreData, RestoreError } from '#lib/server/restore.ts';
 import { dropUndo, undoable } from '#lib/server/undo.ts';
 import { backupStatus, runBackup } from '#lib/server/backup.ts';
 import {
+	addUser,
+	changePassword,
 	checkPassword,
 	checkUsername,
 	clearSessionCookie,
-	confirmPassword,
-	createUser,
 	deleteOtherSessions,
 	deleteSession,
 	deleteUser,
 	listUsers,
 	normalizeUsername,
-	setPassword
+	otherSessions,
+	SESSION_DAYS,
+	type Confirmed
 } from '#lib/server/auth.ts';
 import { languages, type Message } from '#lib/i18n/index.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = () => ({ users: listUsers(), backup: backupStatus() });
+export const load: PageServerLoad = ({ locals }) => ({
+	users: listUsers(),
+	otherDevices: otherSessions(locals.user!),
+	sessionDays: SESSION_DAYS,
+	backup: backupStatus()
+});
 
 export const actions: Actions = {
 	logout: ({ locals, cookies, request }) => {
@@ -39,18 +46,16 @@ export const actions: Actions = {
 		redirect(303, '/anmelden');
 	},
 	changePassword: async ({ request, locals, getClientAddress }) => {
-		const user = locals.user!;
 		const form = await request.formData();
 		const password = String(form.get('password') ?? '');
-		const confirmed = await confirmPassword(user, getClientAddress(), String(form.get('current') ?? ''));
-		if (confirmed !== 'ok') {
-			return fail(400, { account: confirmError(confirmed, 'currentPasswordWrong') });
-		}
 		const error = checkPassword(password, String(form.get('repeat') ?? ''));
 		if (error) return fail(400, { account: error });
-		await setPassword(user.id, password);
-		deleteOtherSessions(user.id, user.sessionId);
+		const result = await changePassword(locals.user!, getClientAddress(), String(form.get('current') ?? ''), password);
+		if (!isDone(result)) return fail(400, { account: confirmError(result, 'currentPasswordWrong') });
 		return { accountDone: message({ code: 'passwordChanged' }) };
+	},
+	signOutOthers: ({ locals }) => {
+		deleteOtherSessions(locals.user!);
 	},
 	addUser: async ({ request, locals, getClientAddress }) => {
 		const form = await request.formData();
@@ -58,9 +63,9 @@ export const actions: Actions = {
 		const password = String(form.get('password') ?? '');
 		const error = checkUsername(username) ?? checkPassword(password, password);
 		if (error) return fail(400, { users: error, username });
-		const confirmed = await confirmPassword(locals.user!, getClientAddress(), String(form.get('current') ?? ''));
-		if (confirmed !== 'ok') return fail(400, { users: confirmError(confirmed), username });
-		if (!(await createUser(username, password))) {
+		const result = await addUser(locals.user!, getClientAddress(), String(form.get('current') ?? ''), username, password);
+		if (!isDone(result)) return fail(400, { users: confirmError(result), username });
+		if (!result.done) {
 			return fail(400, { users: message({ code: 'userExists', username }), username });
 		}
 		return { usersDone: message({ code: 'userAdded', username }) };
@@ -69,9 +74,9 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const id = Number(form.get('id'));
 		if (id === locals.user!.id) return fail(400, { users: message({ code: 'ownAccount' }) });
-		const confirmed = await confirmPassword(locals.user!, getClientAddress(), String(form.get('current') ?? ''));
-		if (confirmed !== 'ok') return fail(400, { users: confirmError(confirmed), deleting: id });
-		if (!deleteUser(id)) return fail(400, { users: message({ code: 'lastAccount' }) });
+		const result = await deleteUser(locals.user!, getClientAddress(), String(form.get('current') ?? ''), id);
+		if (!isDone(result)) return fail(400, { users: confirmError(result), deleting: id });
+		if (!result.done) return fail(400, { users: message({ code: 'lastAccount' }) });
 	},
 	sample: () => {
 		loadSample();
@@ -143,6 +148,8 @@ export const actions: Actions = {
 		moveCategory(Number(form.get('id')), form.get('direction') === 'up' ? -1 : 1);
 	}
 };
+
+const isDone = <T>(result: Confirmed<T>): result is { done: T } => typeof result === 'object' && 'done' in result;
 
 /** Message for a password confirmation that did not pass. */
 const confirmError = (result: 'wrong' | { wait: number }, wrong: 'currentPasswordWrong' | 'ownPasswordWrong' = 'ownPasswordWrong'): Message =>

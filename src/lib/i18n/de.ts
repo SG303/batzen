@@ -210,6 +210,9 @@ export const de = {
 	setup: {
 		title: 'Konto einrichten',
 		intro: 'Damit meldest du dich künftig an. Deine bisherigen Einträge bleiben erhalten.',
+		code: 'Einmal-Code vom Server',
+		codePlaceholder: 'ABCD-2345',
+		codeHint: 'Er steht in der Datei «setup-code» neben der Datenbank und gilt nur für das erste Konto.',
 		passwordHint: 'Mindestens 10 Zeichen.',
 		repeat: 'Passwort wiederholen',
 		submit: 'Konto erstellen'
@@ -778,6 +781,9 @@ export const de = {
 
 		account: 'Konto',
 		loggedInAs: (username: string) => `Angemeldet als ${username}.`,
+		stayHint: (days: number) => `Du bleibst angemeldet, solange du Batzen mindestens alle ${days} Tage öffnest.`,
+		signOutOthers: (n: number) => `${count(n, 'anderes Gerät', 'andere Geräte')} abmelden`,
+		othersSignedOut: 'Andere Geräte abgemeldet',
 		currentPassword: 'Aktuelles Passwort',
 		newPassword: 'Neues Passwort',
 		newPasswordHint: 'Mindestens 10 Zeichen. Andere Geräte werden danach abgemeldet.',
@@ -830,6 +836,7 @@ export const de = {
 		// Accounts
 		tooManyAttempts: ({ seconds }: { seconds: number }) => `Zu viele Fehlversuche. Versuche es in ${seconds} Sekunden wieder.`,
 		loginWrong: 'Benutzername oder Passwort ist falsch.',
+		setupCodeWrong: 'Der Einmal-Code stimmt nicht.',
 		usernameInvalid: 'Der Benutzername braucht 2 bis 32 Zeichen: Buchstaben a–z, Ziffern, Punkt, Binde- oder Unterstrich.',
 		passwordTooShort: ({ min }: { min: number }) => `Das Passwort braucht mindestens ${min} Zeichen.`,
 		passwordTooLong: 'Das Passwort darf höchstens 200 Zeichen lang sein.',

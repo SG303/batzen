@@ -12,7 +12,7 @@ function request(path: string, session?: string): Promise<Response> {
 	const event = {
 		url,
 		request: new Request(url),
-		cookies: { get: (name: string) => (name === 'session' ? session : undefined) },
+		cookies: { get: (name: string) => (name === 'batzen_session' ? session : undefined) },
 		locals: {}
 	} as any;
 	return Promise.resolve(handle({ event, resolve: () => GET(event) } as any));

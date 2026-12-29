@@ -9,6 +9,8 @@ import { env } from 'node:process';
 export interface Config {
 	databasePath: string;
 	migrationsPath: string;
+	/** File with the one-time code for the first account, next to the database */
+	setupCodePath: string;
 	/** Folder of the nightly backups; null turns them off */
 	backupDir: string | null;
 	/** Folder of the copies taken before an update changes the database; never off */
@@ -23,6 +25,8 @@ export class SettingsError extends Error {
 		super(`Invalid settings: ${problems.join('; ')}`);
 	}
 }
+
+const DEFAULT_DATABASE = 'data/batzen.db';
 
 type Env = Record<string, string | undefined>;
 
@@ -42,7 +46,7 @@ export function readConfig(env: Env, zone: string | undefined): Config {
 		return fallback;
 	}
 
-	const databasePath = value('DATABASE_PATH') ?? 'data/batzen.db';
+	const databasePath = value('DATABASE_PATH') ?? DEFAULT_DATABASE;
 	const migrationsPath = value('MIGRATIONS_PATH') ?? 'drizzle';
 	if (!existsSync(join(migrationsPath, 'meta/_journal.json'))) {
 		problems.push('MIGRATIONS_PATH must be the folder with the database migrations (drizzle)');
@@ -67,6 +71,7 @@ export function readConfig(env: Env, zone: string | undefined): Config {
 	return {
 		databasePath,
 		migrationsPath,
+		setupCodePath: join(dirname(databasePath === ':memory:' ? DEFAULT_DATABASE : databasePath), 'setup-code'),
 		backupDir,
 		preUpdateDir: backupDir ?? join(dirname(databasePath), 'backups'),
 		backupHour,

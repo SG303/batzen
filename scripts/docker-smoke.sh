@@ -87,7 +87,13 @@ compose exec -T batzen sh -c 'touch /home/node/x 2>/dev/null' && fail "the file 
 	fail "the container has capabilities or may gain privileges"
 echo "ok: runs hardened (read-only, no capabilities, no new privileges)"
 
-post /einrichten 'username=smoke&password=smoke-test-1234&repeat=smoke-test-1234'
+code="$(compose exec -T batzen cat /data/setup-code)" || fail "no code for the first account"
+[ "$(compose exec -T batzen stat -c %a /data/setup-code)" = 600 ] || fail "others can read the setup code"
+compose logs batzen 2>&1 | grep -q 'the one-time code for the first one is in /data/setup-code' || fail "the log does not name the file with the code"
+if compose logs batzen 2>&1 | grep -qF "$code"; then fail "the log contains the setup code"; fi
+post /einrichten "code=$code&username=smoke&password=smoke-test-1234&repeat=smoke-test-1234"
+compose exec -T batzen test ! -e /data/setup-code || fail "the setup code was not deleted"
+echo "ok: the first account needs the code from the server"
 post '/einstellungen?/sample' ''
 before="$(items)"
 [ "$before" -gt 0 ] || fail "no items after loading the sample data"

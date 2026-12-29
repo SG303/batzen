@@ -1,7 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { createAccount, credentials, origin } from './setup';
 
-const origin = 'http://127.0.0.1:4175';
-const credentials = { username: 'regression', password: 'regression-password-123' };
 const month = (from: string, amount: number, more = {}) => ({ from, amount, interval: 'monthly', share: 100, dueMonth: null, note: null, ended: false, ...more });
 let id = 0;
 const versions = (...list: object[]) => list.map((v) => ({ id: ++id, ...v }));
@@ -57,7 +56,7 @@ const showItems = async (page: Page) => {
 const undo = (page: Page) => page.getByRole('button', { name: 'Rückgängig' });
 
 test.beforeAll(async ({ request }) => {
-	await post(request, '/einrichten', { ...credentials, repeat: credentials.password });
+	await createAccount(request);
 });
 
 test.beforeEach(async ({ page }) => {

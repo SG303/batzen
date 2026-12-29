@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { summarizeYear } from '#lib/domain.ts';
-import { createUser, listUsers } from './auth';
+import { createFirstUser, listUsers } from './auth';
 import { loadData, resetAll } from './repo';
 import { parseExport, restoreData, RestoreError } from './restore';
 import { loadSample } from './sample';
@@ -44,7 +44,7 @@ describe('restore', () => {
 	});
 
 	it('keeps users and their passwords', async () => {
-		await createUser('anna', 'ein-langes-passwort', true);
+		await createFirstUser('anna', 'ein-langes-passwort');
 		restoreData(parseExport(exported()));
 		expect(listUsers().map((u) => u.username)).toEqual(['anna']);
 	});

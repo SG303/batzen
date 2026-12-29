@@ -28,8 +28,24 @@
 		}}
 	>
 		<div>
-			<label class="label" for="username">{t.login.username}</label>
+			<label class="label" for="code">{t.setup.code}</label>
 			<!-- svelte-ignore a11y_autofocus -->
+			<input
+				id="code"
+				name="code"
+				class="field"
+				autocomplete="off"
+				autocapitalize="characters"
+				spellcheck="false"
+				placeholder={t.setup.codePlaceholder}
+				aria-describedby="code-hint"
+				required
+				autofocus
+			/>
+			<p id="code-hint" class="hint">{t.setup.codeHint}</p>
+		</div>
+		<div>
+			<label class="label" for="username">{t.login.username}</label>
 			<input
 				id="username"
 				name="username"
@@ -39,7 +55,6 @@
 				autocapitalize="none"
 				spellcheck="false"
 				required
-				autofocus
 			/>
 		</div>
 		<div>
