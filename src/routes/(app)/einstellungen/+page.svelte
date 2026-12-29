@@ -6,6 +6,7 @@
 	import ArrowDown from '@lucide/svelte/icons/chevron-down';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import Topic from '#lib/components/Topic.svelte';
+	import ApiKeys from '#lib/components/ApiKeys.svelte';
 	import Head from '#lib/components/Head.svelte';
 	import LanguageChoice from '#lib/components/LanguageChoice.svelte';
 	import ThemeChoice from '#lib/components/ThemeChoice.svelte';
@@ -263,6 +264,10 @@
 			<button class="btn">{t.settings.changePassword}</button>
 		</form>
 	</div>
+</Topic>
+
+<Topic group="settings" title={t.keys.title} answer={String(data.keys.length)}>
+	<ApiKeys keys={data.keys} username={data.user.username} created={form?.keyCreated ?? null} error={form?.keys ?? null} />
 </Topic>
 
 <Topic group="settings" title={t.settings.users} answer={String(data.users.length)}>

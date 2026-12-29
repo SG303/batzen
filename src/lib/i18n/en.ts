@@ -769,7 +769,7 @@ export const en: Texts = {
 		othersSignedOut: 'Other devices logged out',
 		currentPassword: 'Current password',
 		newPassword: 'New password',
-		newPasswordHint: 'At least 10 characters. Other devices are logged out afterwards.',
+		newPasswordHint: 'At least 10 characters. Other devices are logged out afterwards, API keys stay valid.',
 		repeatPassword: 'Repeat new password',
 		changePassword: 'Change password',
 
@@ -779,7 +779,7 @@ export const en: Texts = {
 		lastLogin: (day) => `Last logged in on ${day}`,
 		neverLoggedIn: 'Never logged in',
 		removeUser: (username) => `Delete user ${username}`,
-		removeUserConfirm: (username) => `Delete “${username}”? The budget data is kept. Confirm with your password.`,
+		removeUserConfirm: (username) => `Delete “${username}”? The budget data is kept, API keys of this user end. Confirm with your password.`,
 		remove: 'Delete',
 		username: 'Username',
 		startPassword: 'First password',
@@ -787,6 +787,29 @@ export const en: Texts = {
 		ownPasswordLabel: 'Your password to confirm',
 		addUserHint:
 			'The person can change the first password (at least 10 characters) afterwards. Your own password is needed to confirm.'
+	},
+
+	keys: {
+		title: 'API keys',
+		intro: 'For other programs. Each gets its own, and none learns your password.',
+		used: (day, time) => `last used on ${day}, ${time}`,
+		unused: 'never used',
+		details: (day, other, name) =>
+			`Created on ${day}${other ? ` by “${other}”` : ''}. Once you revoke it, “${name}” can no longer read your figures.`,
+		revoke: 'Revoke key',
+		revoked: (name) => `“${name}” revoked`,
+		new: 'New key',
+		name: 'For which program?',
+		namePlaceholder: 'e.g. life-hub',
+		sees: 'Sees: what is left per month, the next bills and whether a check-in is due. It cannot change anything.',
+		never: 'Never: income, assets, notes, check-ins, account.',
+		create: 'Create key',
+		createdTitle: (name) => `Key “${name}”`,
+		createdHint: 'Copy it now. It is shown only this once.',
+		copy: 'Copy',
+		copied: 'Copied',
+		copyFailed: 'Copying does not work here. Select the key and copy it by hand.',
+		done: 'Done'
 	},
 
 	messages: {
@@ -826,6 +849,8 @@ export const en: Texts = {
 		ownAccount: 'You cannot delete your own account.',
 		lastAccount: 'The last account cannot be deleted.',
 
+		tooManyKeys: 'There are already very many keys. First revoke one you no longer need.',
+		keyGone: 'This key no longer exists.',
 		backedUp: ({ file }) => `Backed up as ${file}.`,
 		fileMissing: 'Choose an export file.',
 		notAnExport: 'This file is not a Batzen export.',

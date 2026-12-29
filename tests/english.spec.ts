@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createAccount, credentials, origin } from './setup';
+import { createAccount, credentials, origin, revokeKeys } from './setup';
 
 const version = { id: 1, from: '2024-01', amount: 210_000, interval: 'yearly', share: 50, dueMonth: 3, note: null, ended: false };
 /** Made-up budget with English names, so every German word on a page comes from the app */
@@ -30,6 +30,8 @@ const useEnglish = (page: Page) => page.context().addCookies([{ name: 'lang', va
 test.beforeAll(async ({ request }) => {
 	await createAccount(request);
 });
+
+test.afterAll(({ request }) => revokeKeys(request));
 
 test.beforeEach(async ({ page }) => {
 	await page.request.post('/anmelden', { form: credentials, headers: { origin } });
@@ -103,6 +105,7 @@ test('switching asks in both languages before something typed is lost', async ({
 });
 
 test('no page is partly German or scrolls sideways in English', async ({ page }) => {
+	for (const name of ['Dashboard', 'Wall']) await page.request.post('/einstellungen?/createKey', { form: { name }, headers: { origin } });
 	await useEnglish(page);
 	for (const path of PAGES) {
 		await open(page, path);
@@ -110,13 +113,18 @@ test('no page is partly German or scrolls sideways in English', async ({ page })
 			e.removeAttribute('name');
 			(e as HTMLDetailsElement).open = true;
 		}));
-		const folded = page.getByRole('main').locator('[aria-expanded=false]').filter({ visible: true });
-		while (await folded.count()) await folded.first().click();
-		const texts = await page.evaluate(() => {
+		const read = () => page.evaluate(() => {
 			const list = [document.title, ...document.body.innerText.split('\n')];
 			for (const e of document.querySelectorAll('[aria-label], [title], [placeholder]')) for (const a of ['aria-label', 'title', 'placeholder']) list.push(e.getAttribute(a) ?? '');
 			return list.map((s) => s.trim());
 		});
+		const texts = await read();
+		// Each row once: of some lists only one stays open
+		const rows = page.getByRole('main').locator('[aria-expanded]').filter({ visible: true });
+		for (let i = 0; i < (await rows.count()); i++) {
+			if ((await rows.nth(i).getAttribute('aria-expanded')) === 'false') await rows.nth(i).click();
+			texts.push(...(await read()));
+		}
 		const german = texts.filter((s) => GERMAN.test(s) && s !== 'Language / Sprache');
 		expect(german, path).toEqual([]);
 		expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.mainp, .detail')].some((e) => e.scrollWidth > e.clientWidth)), path).toBe(false);

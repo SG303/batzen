@@ -4,6 +4,10 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- Other programs can read from Batzen with a key: what is left per month, the next bills and whether a check-in is due. Create and revoke keys under Settings > API-Schlüssel. A key cannot change anything and never sees your income, assets or notes. The README describes the addresses.
+
 ## [0.5.0] - 2026-12-29
 
 ### Changed

@@ -11,6 +11,7 @@ function request(path: string, session?: string): Promise<Response> {
 	const url = new URL(`http://batzen.example.com${path}`);
 	const event = {
 		url,
+		route: { id: path === '/api/health' ? path : null },
 		request: new Request(url),
 		cookies: { get: (name: string) => (name === 'batzen_session' ? session : undefined) },
 		locals: {}
