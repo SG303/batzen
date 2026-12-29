@@ -7,14 +7,19 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 ### Added
 
 - Other programs can read from Batzen with a key: what is left per month, the next bills and whether a check-in is due. Create and revoke keys under Settings > API-Schlüssel. A key cannot change anything and never sees your income, assets or notes. The README describes the addresses.
-- When your login has expired, you now log in over the open page and continue right there: a half finished check-in or an open form is kept and then saved once. Until now what you had typed was lost.
-- "Andere Geräte abmelden" under Settings > Konto logs out every other device at once.
+
+## [0.5.0] - 2026-12-29
 
 ### Changed
 
 - **You have to log in once more after the update**, on every device, with the same username and password. Account and data stay as they are.
 - You now stay logged in as long as you open the app at least every 90 days on a device, instead of 30.
 - A new installation needs a one-time code from the server for the first account, so nobody else in the network can create it before you. It is in the file `setup-code` next to the database: `docker compose exec batzen cat /data/setup-code`. Existing installations are not affected.
+
+### Added
+
+- When your login has expired, you now log in over the open page and continue right there: a half finished check-in or an open form is kept and then saved once. Until now what you had typed was lost.
+- "Andere Geräte abmelden" under Settings > Konto logs out every other device at once.
 
 ### Fixed
 
@@ -131,7 +136,8 @@ First versioned release. The app already covered:
 - Privacy mode, light and dark theme
 - The current version at the bottom of every page
 
-[Unreleased]: https://github.com/SG303/batzen/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/SG303/batzen/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/SG303/batzen/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/SG303/batzen/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SG303/batzen/compare/v0.2.5...v0.3.0
 [0.2.5]: https://github.com/SG303/batzen/compare/v0.2.4...v0.2.5
