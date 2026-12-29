@@ -5,6 +5,10 @@ services:
     # BATZEN_TAG=0.3 for the newest 0.3.x (the tags are listed on the package page on GitHub).
     image: ghcr.io/sg303/batzen:${BATZEN_TAG:-0.2.5}
     restart: unless-stopped
+    # Settings of the app, see .env.example. Invalid values stop the start; the log names the setting.
+    environment:
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_KEEP: ${BACKUP_KEEP:-30}
     ports:
       - '3000:3000'
     volumes:

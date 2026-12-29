@@ -56,7 +56,7 @@ npx playwright install chromium  # once, for browser tests
 npm run test:e2e     # browser regression tests (isolated in-memory database)
 ```
 
-The database lives in `data/batzen.db` (override with `DATABASE_PATH`). Migrations in `drizzle/` run automatically on startup. Sample data can be loaded under Settings.
+The database lives in `data/batzen.db` (override with `DATABASE_PATH`). Before a migration changes it, a copy goes to `data/backups/` (or to `BACKUP_DIR` if set). Migrations in `drizzle/` run automatically on startup. Sample data can be loaded under Settings.
 
 After changing `src/lib/server/db/schema.ts`:
 
@@ -73,6 +73,8 @@ docker compose pull && docker compose up -d   # serves on port 3000, data in the
 ```
 
 `compose.yaml` runs the release it belongs to, so the server stays on that version until you change it. To update, put the new version, e.g. `BATZEN_TAG=0.3.0`, into a file `.env` next to `compose.yaml` (or copy the current `compose.yaml`) and run the same command again. The same way, `BATZEN_TAG=0.1.0` goes back to an earlier version, and `BATZEN_TAG=0.3` follows the newest 0.3.x. The old tags `latest` and `sha-<commit>` still exist but are no longer updated. Before an update changes the database, the app writes a copy to `/backups/batzen-before-update-<date>T<time>.db` and keeps the newest 5 (see [Restore](#restore)).
+
+The app checks its settings at startup. With an invalid one it does not start, and `docker compose logs batzen` names the setting and what is allowed. All settings are listed in [`.env.example`](.env.example).
 
 To build the image from a checkout instead: `docker compose -f compose.yaml -f compose.build.yaml up -d --build`.
 
@@ -110,7 +112,7 @@ Without further setup the backups go to the Docker volume `batzen-backups` on th
 - **NAS**: mount a NAS share on the server (e.g. at `/mnt/nas/batzen`), make it writable for user ID 1000 (`sudo chown 1000:1000 /mnt/nas/batzen`, or `uid=1000` in the mount options), then put `BACKUP_PATH=/mnt/nas/batzen` into a file `.env` next to `compose.yaml` and run `docker compose up -d`.
 - **Proxmox Backup Server**: keep the default volume and back up the whole VM with PBS. The nightly files are complete copies, so they are safe to restore even if the live database was being written during the VM backup.
 
-Settings (environment variables, already set in the Docker image): `BACKUP_DIR` (folder inside the container, backups are off without it), `BACKUP_HOUR` (default 3), `BACKUP_KEEP` (default 30), `TZ` (default `Europe/Zurich`).
+`BACKUP_HOUR` (0 to 23, default 3) and `BACKUP_KEEP` (1 or more, default 30) in `.env` change when the backup runs and how many are kept. [`.env.example`](.env.example) lists every setting with its allowed values.
 
 ### Restore
 

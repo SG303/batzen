@@ -1,8 +1,9 @@
 import Database from 'better-sqlite3';
 import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { env } from 'node:process';
+import { config } from './config';
 import { sqlite } from './db';
+import { log } from './log';
 
 /**
  * Nightly database backups. When BACKUP_DIR is set, the app writes a consistent copy of the
@@ -12,12 +13,6 @@ import { sqlite } from './db';
 
 const FILE = /^batzen-(\d{4}-\d{2}-\d{2})\.db$/;
 const CHECK_EVERY = 10 * 60 * 1000;
-
-export const config = {
-	dir: env.BACKUP_DIR || null,
-	hour: intEnv('BACKUP_HOUR', 3),
-	keep: intEnv('BACKUP_KEEP', 30)
-};
 
 export interface BackupStatus {
 	enabled: boolean;
@@ -32,11 +27,6 @@ export interface BackupStatus {
 
 let lastError: string | null = null;
 let started = false;
-
-function intEnv(name: string, fallback: number): number {
-	const value = Number(env[name]);
-	return Number.isInteger(value) && value >= 0 ? value : fallback;
-}
 
 /** Local calendar date as YYYY-MM-DD. */
 function localDate(date: Date): string {
@@ -60,15 +50,26 @@ export function listBackups(dir: string): string[] {
 }
 
 /** True if today's backup is missing and the backup hour has passed. */
-export function isDue(now: Date, existing: string[], hour = config.hour): boolean {
+export function isDue(now: Date, existing: string[], hour = config.backupHour): boolean {
 	return now.getHours() >= hour && !existing.includes(backupName(now));
 }
 
 /** Deletes all but the newest `keep` backups and returns the deleted names. */
-export function pruneBackups(dir: string, keep = config.keep): string[] {
+export function pruneBackups(dir: string, keep = config.backupKeep): string[] {
 	const old = listBackups(dir).slice(Math.max(keep, 1));
 	for (const name of old) rmSync(join(dir, name));
 	return old;
+}
+
+/** Throws unless the file is a sound database, including its indexes (quick_check skips those). */
+export function verifyCopy(path: string) {
+	const copy = new Database(path, { readonly: true });
+	try {
+		const check = copy.pragma('integrity_check', { simple: true });
+		if (check !== 'ok') throw new Error(`Backup check failed: ${check}`);
+	} finally {
+		copy.close();
+	}
 }
 
 /**
@@ -76,7 +77,7 @@ export function pruneBackups(dir: string, keep = config.keep): string[] {
  * made with VACUUM INTO, which gives a consistent snapshot even while the app is writing, and
  * is checked before it replaces anything.
  */
-export function runBackup(dir = config.dir, now = new Date()): string {
+export function runBackup(dir = config.backupDir, now = new Date()): string {
 	if (!dir) throw new Error('BACKUP_DIR is not set');
 	try {
 		mkdirSync(dir, { recursive: true });
@@ -84,13 +85,7 @@ export function runBackup(dir = config.dir, now = new Date()): string {
 		const tmp = join(dir, `.${name}.tmp`);
 		rmSync(tmp, { force: true });
 		sqlite.prepare('VACUUM INTO ?').run(tmp);
-		const copy = new Database(tmp, { readonly: true });
-		try {
-			const check = copy.pragma('quick_check', { simple: true });
-			if (check !== 'ok') throw new Error(`Backup check failed: ${check}`);
-		} finally {
-			copy.close();
-		}
+		verifyCopy(tmp);
 		renameSync(tmp, join(dir, name));
 		pruneBackups(dir);
 		lastError = null;
@@ -102,7 +97,7 @@ export function runBackup(dir = config.dir, now = new Date()): string {
 }
 
 export function backupStatus(): BackupStatus {
-	const { dir, keep, hour } = config;
+	const { backupDir: dir, backupKeep: keep, backupHour: hour } = config;
 	const names = dir ? listBackups(dir) : [];
 	let latest: BackupStatus['latest'] = null;
 	if (dir && names[0]) {
@@ -114,18 +109,18 @@ export function backupStatus(): BackupStatus {
 
 /** Starts the backup timer once per process; does nothing without BACKUP_DIR. */
 export function startBackups() {
-	const dir = config.dir;
+	const dir = config.backupDir;
 	if (!dir || started) return;
 	started = true;
 	const tick = () => {
 		if (!isDue(new Date(), listBackups(dir))) return;
 		try {
-			console.log(`Backup written: ${join(dir, runBackup(dir))}`);
+			log.info(`Backup written: ${join(dir, runBackup(dir))}`);
 		} catch (e) {
-			console.error('Backup failed:', e);
+			log.error('Backup failed', e);
 		}
 	};
 	tick();
 	setInterval(tick, CHECK_EVERY).unref();
-	console.log(`Nightly backups to ${dir} after ${config.hour}:00, keeping ${config.keep}`);
+	log.info(`Nightly backups to ${dir} after ${config.backupHour}:00, keeping ${config.backupKeep}`);
 }
