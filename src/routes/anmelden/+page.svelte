@@ -2,14 +2,17 @@
 	import { enhance } from '$app/forms';
 	import AuthShell from '#lib/components/AuthShell.svelte';
 	import type { PageProps } from './$types';
+	import { messageText, useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	let { form }: PageProps = $props();
 	let pending = $state(false);
 </script>
 
-<svelte:head><title>Anmelden · Batzen</title></svelte:head>
+<svelte:head><title>{t.login.title} · Batzen</title></svelte:head>
 
-<AuthShell title="Anmelden" intro="Melde dich an, um deine Zahlen zu sehen.">
+<AuthShell title={t.login.title} intro={t.login.intro}>
 	<form
 		method="post"
 		class="space-y-5"
@@ -28,7 +31,7 @@
 		}}
 	>
 		<div>
-			<label class="label" for="username">Benutzername</label>
+			<label class="label" for="username">{t.login.username}</label>
 			<!-- svelte-ignore a11y_autofocus -->
 			<input
 				id="username"
@@ -43,7 +46,7 @@
 			/>
 		</div>
 		<div>
-			<label class="label" for="password">Passwort</label>
+			<label class="label" for="password">{t.login.password}</label>
 			<!-- svelte-ignore a11y_autofocus -->
 			<input
 				id="password"
@@ -57,9 +60,9 @@
 		</div>
 
 		{#if form?.error}
-			<p class="err" role="alert">{form.error}</p>
+			<p class="err" role="alert">{messageText(t, form.error)}</p>
 		{/if}
 
-		<button class="btn btn-primary w-full" disabled={pending}>Anmelden</button>
+		<button class="btn btn-primary w-full" disabled={pending}>{t.login.submit}</button>
 	</form>
 </AuthShell>

@@ -24,6 +24,7 @@ import {
 	normalizeUsername,
 	setPassword
 } from '#lib/server/auth.ts';
+import { languages, type Message } from '#lib/i18n/index.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => ({ users: listUsers(), backup: backupStatus() });
@@ -43,13 +44,13 @@ export const actions: Actions = {
 		const password = String(form.get('password') ?? '');
 		const confirmed = await confirmPassword(user, getClientAddress(), String(form.get('current') ?? ''));
 		if (confirmed !== 'ok') {
-			return fail(400, { account: confirmError(confirmed, 'Das aktuelle Passwort stimmt nicht.') });
+			return fail(400, { account: confirmError(confirmed, 'currentPasswordWrong') });
 		}
 		const error = checkPassword(password, String(form.get('repeat') ?? ''));
 		if (error) return fail(400, { account: error });
 		await setPassword(user.id, password);
 		deleteOtherSessions(user.id, user.sessionId);
-		return { accountDone: 'Passwort geändert. Andere Geräte sind jetzt abgemeldet.' };
+		return { accountDone: message({ code: 'passwordChanged' }) };
 	},
 	addUser: async ({ request, locals, getClientAddress }) => {
 		const form = await request.formData();
@@ -60,17 +61,17 @@ export const actions: Actions = {
 		const confirmed = await confirmPassword(locals.user!, getClientAddress(), String(form.get('current') ?? ''));
 		if (confirmed !== 'ok') return fail(400, { users: confirmError(confirmed), username });
 		if (!(await createUser(username, password))) {
-			return fail(400, { users: `Den Benutzer «${username}» gibt es schon.`, username });
+			return fail(400, { users: message({ code: 'userExists', username }), username });
 		}
-		return { usersDone: `Benutzer «${username}» hinzugefügt.` };
+		return { usersDone: message({ code: 'userAdded', username }) };
 	},
 	deleteUser: async ({ request, locals, getClientAddress }) => {
 		const form = await request.formData();
 		const id = Number(form.get('id'));
-		if (id === locals.user!.id) return fail(400, { users: 'Du kannst dein eigenes Konto nicht löschen.' });
+		if (id === locals.user!.id) return fail(400, { users: message({ code: 'ownAccount' }) });
 		const confirmed = await confirmPassword(locals.user!, getClientAddress(), String(form.get('current') ?? ''));
 		if (confirmed !== 'ok') return fail(400, { users: confirmError(confirmed), deleting: id });
-		if (!deleteUser(id)) return fail(400, { users: 'Das letzte Konto kann nicht gelöscht werden.' });
+		if (!deleteUser(id)) return fail(400, { users: message({ code: 'lastAccount' }) });
 	},
 	sample: () => {
 		loadSample();
@@ -79,39 +80,44 @@ export const actions: Actions = {
 	backup: () => {
 		if (!backupStatus().enabled) return fail(400);
 		try {
-			return { backupDone: `Gesichert als ${runBackup()}.` };
+			return { backupDone: message({ code: 'backedUp', file: runBackup() }) };
 		} catch (e) {
 			return fail(500, { backupError: e instanceof Error ? e.message : String(e) });
 		}
 	},
 	restore: async ({ request }) => {
 		const file = (await request.formData()).get('file');
-		if (!(file instanceof File) || !file.size) return fail(400, { restore: 'Wähle eine Exportdatei aus.' });
+		if (!(file instanceof File) || !file.size) return fail(400, { restore: message({ code: 'fileMissing' }) });
 		let raw: unknown;
 		try {
 			raw = JSON.parse(await file.text());
 		} catch {
-			return fail(400, { restore: 'Diese Datei ist kein Batzen-Export.' });
+			return fail(400, { restore: message({ code: 'notAnExport' }) });
 		}
 		try {
 			const data = parseExport(raw);
 			restoreData(data);
 			const exportedAt = (raw as { exportedAt?: unknown }).exportedAt;
-			const date = typeof exportedAt === 'string' && !isNaN(Date.parse(exportedAt))
-				? ` vom ${new Date(exportedAt).toLocaleDateString('de-CH', { day: 'numeric', month: 'long', year: 'numeric' })}`
-				: '';
+			// The day in the time zone of the server; sv-SE writes it as YYYY-MM-DD
+			const day = typeof exportedAt === 'string' && !isNaN(Date.parse(exportedAt)) ? new Date(exportedAt).toLocaleDateString('sv-SE') : null;
 			return {
-				restoreDone: `Stand${date} wiederhergestellt: ${count(data.items.length, 'Posten', 'Posten')}, ${count(data.incomes.length, 'Einkommen', 'Einkommen')} und ${count(data.checkIns.length, 'Check-in', 'Check-ins')}.`
+				restoreDone: message({
+					code: 'dataRestored',
+					day,
+					items: data.items.length,
+					incomes: data.incomes.length,
+					checkIns: data.checkIns.length
+				})
 			};
 		} catch (e) {
-			if (e instanceof RestoreError) return fail(400, { restore: e.message });
+			if (e instanceof RestoreError) return fail(400, { restore: e.reason });
 			throw e;
 		}
 	},
-	reset: async ({ request }) => {
+	reset: async ({ request, locals }) => {
 		const form = await request.formData();
-		if (form.get('confirm') !== 'LÖSCHEN') {
-			return fail(400, { reset: 'Tippe LÖSCHEN ein, um alle Daten zu entfernen.' });
+		if (form.get('confirm') !== languages[locals.lang].settings.confirmWord) {
+			return fail(400, { reset: message({ code: 'confirmWordMissing' }) });
 		}
 		resetAll();
 		ensureCategories();
@@ -122,15 +128,13 @@ export const actions: Actions = {
 		const name = String(form.get('name') ?? '').trim();
 		const color = Number(form.get('color'));
 		const id = Number(form.get('id')) || undefined;
-		if (!name) return fail(400, { category: 'Gib der Kategorie einen Namen.' });
+		if (!name) return fail(400, { category: message({ code: 'categoryNameMissing' }) });
 		saveCategory({ id, name, color: color >= 1 && color <= 8 ? color : 1 });
 	},
 	deleteCategory: async ({ request, locals }) => {
 		const id = Number((await request.formData()).get('id'));
 		if (!undoable(locals.user!.sessionId, deletedLabel('categories', id), () => deleteCategory(id))) {
-			return fail(400, {
-				category: 'Diese Kategorie wird noch von Posten oder einem Szenario verwendet. Ändere diese zuerst.'
-			});
+			return fail(400, { category: message({ code: 'categoryInUse' }) });
 		}
 	},
 	moveCategory: async ({ request }) => {
@@ -140,9 +144,8 @@ export const actions: Actions = {
 };
 
 /** Message for a password confirmation that did not pass. */
-const confirmError = (result: 'wrong' | { wait: number }, wrong = 'Dein Passwort stimmt nicht.') =>
-	result === 'wrong'
-		? wrong
-		: `Zu viele Fehlversuche. Versuche es in ${result.wait} Sekunden wieder.`;
+const confirmError = (result: 'wrong' | { wait: number }, wrong: 'currentPasswordWrong' | 'ownPasswordWrong' = 'ownPasswordWrong'): Message =>
+	result === 'wrong' ? { code: wrong } : { code: 'tooManyAttempts', seconds: result.wait };
 
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Gives every message the same type, so the page can tell them apart by the field alone. */
+const message = (m: Message): Message => m;

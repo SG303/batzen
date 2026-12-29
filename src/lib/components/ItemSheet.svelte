@@ -18,6 +18,9 @@
 	import Segmented from './Segmented.svelte';
 	import Topic from './Topic.svelte';
 	import VersionEditor from './VersionEditor.svelte';
+	import { failureText, useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/** Create a cost (item = null) or edit an existing one. */
 	let {
@@ -69,13 +72,13 @@
 		() =>
 		async ({ result, update }) => {
 			if (result.type === 'failure') {
-				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+				error = failureText(t, result.data);
 				return;
 			}
 			error = '';
 			clean();
 			await update({ reset: false });
-			notify(item ? 'Gespeichert' : 'Posten erfasst');
+			notify(item ? t.common.saved : t.item.created);
 			if (closeAfter) onclose();
 		};
 
@@ -83,12 +86,6 @@
 	const assetOptions = $derived(
 		assets.filter((a) => !lastVersionUpTo(a.versions, currentMonth())?.ended || a.id === item?.assetId)
 	);
-
-	const kindHint: Record<ItemKind, string> = {
-		fixed: 'Feste Beträge wie Miete, Abos oder Versicherungen.',
-		variable: 'Schätzungen wie Lebensmittel oder Ausgang. Ein ungefährer Wert reicht.',
-		saving: 'Geld, das du zur Seite legst: 3. Säule, ETF, Sparkonto.'
-	};
 </script>
 
 {#snippet details()}
@@ -104,32 +101,32 @@
 	<input type="hidden" name="reserve" value={reserve ? '1' : '0'} />
 
 	<div>
-		<label class="label" for="item-name">Name</label>
-		<input id="item-name" name="name" class="field" value={item?.name ?? ''} required autocomplete="off" placeholder="z. B. Krankenkasse" />
+		<label class="label" for="item-name">{t.common.name}</label>
+		<input id="item-name" name="name" class="field" value={item?.name ?? ''} required autocomplete="off" placeholder={t.item.namePlaceholder} />
 	</div>
 
 	<div>
-		<label class="label" for="item-category">Kategorie</label>
+		<label class="label" for="item-category">{t.common.category}</label>
 		<select id="item-category" name="categoryId" class="field" value={item?.categoryId ?? defaultCategory ?? categories[0]?.id}>
 			{#each categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
 		</select>
 	</div>
 
 	<div>
-		<span class="label">Art</span>
-		<Segmented label="Art" options={KINDS} bind:value={kind} />
-		{#if !item}<p class="hint">{kindHint[kind]}</p>{/if}
+		<span class="label">{t.common.kind}</span>
+		<Segmented label={t.common.kind} options={KINDS.map(({ value }) => ({ value, label: t.kind[value] }))} bind:value={kind} />
+		{#if !item}<p class="hint">{t.item.kindHint[kind]}</p>{/if}
 	</div>
 
 	{#if kind === 'saving' && assetOptions.length}
 		<div>
-			<label class="label" for="item-asset">Fliesst in</label>
+			<label class="label" for="item-asset">{t.item.asset}</label>
 			<select id="item-asset" name="assetId" class="field" value={item?.assetId ?? ''}>
-				<option value="">Keine Anlage</option>
+				<option value="">{t.item.noAsset}</option>
 				{#each assetOptions as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
 			</select>
 			<p class="hint">
-				Der Check-in fragt dann, wie viel du eingezahlt hast, und zeigt, wie viel der Markt dazu beigetragen hat.
+				{t.item.assetHint}
 			</p>
 		</div>
 	{/if}
@@ -138,17 +135,17 @@
 		<div>
 			<AmountFields variant="item" idPrefix="new" notes oninterval={(i) => (newInterval = i)} />
 		</div>
-		<MonthField name="from" id="item-from" label="Seit wann" bind:value={from} />
+		<MonthField name="from" id="item-from" label={t.item.since} bind:value={from} />
 	{/if}
 
 	{#if showReserve}
 		<div>
 			<label class="ck">
 				<input type="checkbox" bind:checked={reserve} />
-				Monatlich zurücklegen
+				{t.item.reserve}
 			</label>
 			<p class="hint">
-				Ausschalten, wenn du es anders bezahlst, zum Beispiel mit dem Bonus.
+				{t.item.reserveHint}
 			</p>
 		</div>
 	{/if}
@@ -157,8 +154,8 @@
 
 	{#if !busy && (!item || changed)}
 		<div class="fa bar">
-			<button class="btn btn-primary">{item ? 'Speichern' : 'Posten erfassen'}</button>
-			{#if !item}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
+			<button class="btn btn-primary">{item ? t.common.save : t.item.create}</button>
+			{#if !item}<button type="button" class="textbtn" onclick={onclose}>{t.common.cancel}</button>{/if}
 		</div>
 	{/if}
 </form>
@@ -176,13 +173,13 @@
 			}}
 	>
 		<input type="hidden" name="id" value={item?.id} />
-		<button class="textbtn del">Posten löschen</button>
+		<button class="textbtn del">{t.item.remove}</button>
 	</form>
 {/snippet}
 
 {#if item}
 	<VersionEditor variant="item" ownerId={item.id} versions={item.versions} footer={remove} bind:busy bind:dirty={amountDirty}>
-		<Topic level={3} title="Angaben" answer={[categories.find((c) => c.id === item.categoryId)?.name, KINDS.find((k) => k.value === item.kind)?.label.toLowerCase()].filter(Boolean).join(', ')}>{@render details()}</Topic>
+		<Topic level={3} title={t.common.details} answer={[categories.find((c) => c.id === item.categoryId)?.name, t.kind[item.kind].toLowerCase()].filter(Boolean).join(', ')}>{@render details()}</Topic>
 	</VersionEditor>
 {:else}
 	{@render details()}

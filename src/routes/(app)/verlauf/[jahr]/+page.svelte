@@ -2,10 +2,8 @@
 	import Head from '#lib/components/Head.svelte';
 	import Printer from '@lucide/svelte/icons/printer';
 	import {
-		assetTypeInfo,
 		compareYears,
 		currentMonth,
-		monthLabel,
 		savingsRate,
 		summarizeAssets,
 		summarizeYear,
@@ -16,6 +14,9 @@
 	import { chf, chfDelta, decimal, percent } from '#lib/money.ts';
 	import { incomeVerdict } from '#lib/verdict.ts';
 	import type { PageProps } from './$types';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/** A year on one page, made to be printed or saved as PDF. All amounts are per year. */
 	let { data }: PageProps = $props();
@@ -29,16 +30,16 @@
 	const rate = $derived(savingsRate(s));
 	const prevRate = $derived(prev ? savingsRate(prev) : null);
 	const changes = $derived(prev ? compareYears(prev, s).slice(0, 8) : []);
-	const verdict = $derived(prev && prev.income.counted > 0 ? incomeVerdict(prev, s) : null);
+	const verdict = $derived(prev && prev.income.counted > 0 ? incomeVerdict(t, prev, s) : null);
 
 	const y = (monthly: number) => monthly * 12;
 
 	const figures = $derived([
-		{ label: 'Einkommen', value: s.income.counted, before: prev?.income.counted },
-		{ label: 'Fixkosten', value: s.fixed, before: prev?.fixed },
-		{ label: 'Variable Kosten', value: s.variable, before: prev?.variable },
-		{ label: 'Sparen', value: s.saving, before: prev?.saving },
-		{ label: 'Frei', value: s.free, before: prev?.free }
+		{ label: t.common.income, value: s.income.counted, before: prev?.income.counted },
+		{ label: t.common.fixed, value: s.fixed, before: prev?.fixed },
+		{ label: t.common.variable, value: s.variable, before: prev?.variable },
+		{ label: t.common.saving, value: s.saving, before: prev?.saving },
+		{ label: t.common.free, value: s.free, before: prev?.free }
 	]);
 
 	const categories = $derived(
@@ -58,52 +59,52 @@
 	);
 
 	const headline = $derived.by(() => {
-		if (s.income.counted <= 0) return `Für ${year} ist kein Einkommen erfasst.`;
-		const head = `${running ? `${year} kommen` : `${year} sind`} ${chf(y(s.income.counted))} Franken ${running ? 'rein' : 'reingekommen'}.`;
-		if (s.free < 0) return `${head} Du gibst ${chf(y(-s.free))} Franken mehr aus, als reinkommt.`;
-		return `${head} ${decimal(rate!.total)} % davon ${running ? 'sparst du' : 'hast du gespart'}.`;
+		if (s.income.counted <= 0) return t.review.noIncome(year);
+		const head = t.review.income(year, chf(y(s.income.counted)), running);
+		if (s.free < 0) return `${head} ${t.review.overspent(chf(y(-s.free)))}`;
+		return `${head} ${t.review.saved(decimal(rate!.total), running)}`;
 	});
 </script>
 
-<svelte:head><title>Jahresrückblick {year} · Batzen</title></svelte:head>
+<svelte:head><title>{t.review.title(year)} · Batzen</title></svelte:head>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="spl"><div class="mainp" tabindex="0" role="region" aria-label="Jahresrückblick {year}"><div class="page">
-<Head title="Jahresrückblick {year}" back="/verlauf" backLabel="Verlauf">
-	<button type="button" class="btn max-md:size-11 max-md:border-0 max-md:p-0" onclick={() => print()}><Printer size={20} strokeWidth={1.75} /><span class="max-md:sr-only">Drucken</span></button>
+<div class="spl"><div class="mainp" tabindex="0" role="region" aria-label={t.review.title(year)}><div class="page">
+<Head title={t.review.title(year)} back="/verlauf" backLabel={t.nav.history}>
+	<button type="button" class="btn max-md:size-11 max-md:border-0 max-md:p-0" onclick={() => print()}><Printer size={20} strokeWidth={1.75} /><span class="max-md:sr-only">{t.review.print}</span></button>
 </Head>
 <article class="review">
 	<header class="mt-8 md:mt-14 print:mt-0">
-		<p class="hidden font-semibold print:block">Jahresrückblick {year}</p>
+		<p class="hidden font-semibold print:block">{t.review.title(year)}</p>
 		<p class="lead max-w-[34ch]! print:text-[1.25rem]">{headline}</p>
 		<p class="meta mt-3 max-w-[65ch]">
 			{running
-				? `Stand ${monthLabel(today)}. Die restlichen Monate sind mit dem heutigen Budget gerechnet.`
-				: 'Alle Beträge pro Jahr und dein Anteil. Änderungen unter dem Jahr sind anteilig eingerechnet.'}
+				? t.review.stateRunning(today)
+				: t.review.stateDone}
 		</p>
 	</header>
 
 	<section class="mt-6" aria-labelledby="figures">
-		<h2 id="figures" class="sr-only">Zahlen des Jahres</h2>
+		<h2 id="figures" class="sr-only">{t.review.figures}</h2>
 		<dl class="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 print:grid-cols-3">
 			{#each figures as f (f.label)}
 				<div>
 					<dt class="meta">{f.label}</dt>
-					<dd class="num mt-0.5 text-[length:var(--text-l)] font-semibold {f.label === 'Frei' ? 'font-medium text-accent' : ''}">{chf(y(f.value))}</dd>
+					<dd class="num mt-0.5 text-[length:var(--text-l)] font-semibold {f.label === t.common.free ? 'font-medium text-accent' : ''}">{chf(y(f.value))}</dd>
 					{#if f.before !== undefined}
-						<dd class="num meta">{chfDelta(y(f.value - f.before))} gegenüber {year - 1}</dd>
+						<dd class="num meta">{t.review.comparedTo(chfDelta(y(f.value - f.before)), year - 1)}</dd>
 					{/if}
 				</div>
 			{/each}
 			<div>
-				<dt class="meta">Sparquote</dt>
+				<dt class="meta">{t.common.savingsRate}</dt>
 				<dd class="num mt-0.5 text-[length:var(--text-l)] font-semibold">{rate ? `${decimal(rate.total)} %` : '–'}</dd>
 				{#if rate}
-					<dd class="num meta">{decimal(rate.planned)} % gezielt, {decimal(rate.leftover)} % übrig</dd>
+					<dd class="num meta">{t.review.rateSplit(decimal(rate.planned), decimal(rate.leftover))}</dd>
 				{/if}
 				{#if rate && prevRate}
 					<dd class="num meta">
-						{rate.total >= prevRate.total ? '+' : '−'}{decimal(Math.abs(rate.total - prevRate.total))} Pkt. gegenüber {year - 1}
+						{t.review.comparedTo(t.common.points(`${rate.total >= prevRate.total ? '+' : '−'}${decimal(Math.abs(rate.total - prevRate.total))}`), year - 1)}
 					</dd>
 				{/if}
 			</div>
@@ -111,21 +112,21 @@
 		{#if verdict}<p class="mt-4 max-w-[60ch] read soft">{verdict}</p>{/if}
 		{#if s.excluded.length}
 			<p class="mt-2 meta">
-				Nicht eingerechnet: {s.excluded.map((x) => `${x.name} ${chf(x.monthly * 12)}`).join(', ')}.
+				{t.review.excluded(s.excluded.map((x) => `${x.name} ${chf(x.monthly * 12)}`).join(', '))}
 			</p>
 		{/if}
 	</section>
 
 	<div class="mt-12 print:mt-8 grid gap-12 min-[1200px]:grid-cols-2 print:grid-cols-2 print:gap-8">
 		<section aria-labelledby="categories">
-			<h2 id="categories" class="mb-3">Nach Kategorie</h2>
+			<h2 id="categories" class="mb-3">{t.common.byCategory}</h2>
 			<table class="tbl num">
 				<thead>
 					<tr>
-						<th>CHF pro Jahr</th>
-						<th>Betrag</th>
-						<th>vom Lohn</th>
-						{#if prev}<th>zu {year - 1}</th>{/if}
+						<th>{t.review.perYear}</th>
+						<th>{t.review.amount}</th>
+						<th>{t.review.ofSalary}</th>
+						{#if prev}<th>{t.review.versus(year - 1)}</th>{/if}
 					</tr>
 				</thead>
 				<tbody>
@@ -144,9 +145,9 @@
 		</section>
 
 		<section aria-labelledby="changes">
-			<h2 id="changes" class="mb-3">Grösste Veränderungen</h2>
+			<h2 id="changes" class="mb-3">{t.common.biggestChanges}</h2>
 			{#if !prev}
-				<p class="read soft">Für {year - 1} gibt es keine Zahlen zum Vergleichen.</p>
+				<p class="read soft">{t.review.noComparison(year - 1)}</p>
 			{:else if changes.length}
 				<ul class="">
 					{#each changes as c (c.item.id)}
@@ -154,55 +155,55 @@
 							<span class="min-w-0 [overflow-wrap:anywhere]">{c.item.name}</span>
 							<span class="num whitespace-nowrap soft">
 								{#if c.kind === 'new'}
-									neu, {chf(y(c.after))}
+									{t.common.new(chf(y(c.after)))}
 								{:else if c.kind === 'ended'}
-									weggefallen, {chfDelta(y(-c.before))}
+									{t.common.dropped(chfDelta(y(-c.before)))}
 								{:else}
-									{chf(y(c.before))} auf {chf(y(c.after))}
+									{t.common.fromTo(chf(y(c.before)), chf(y(c.after)))}
 								{/if}
 							</span>
 						</li>
 					{/each}
 				</ul>
 			{:else}
-				<p class="read soft">Gegenüber {year - 1} hat sich kein Posten um mehr als 24 Franken im Jahr verändert.</p>
+				<p class="read soft">{t.review.noChanges(year - 1)}</p>
 			{/if}
 		</section>
 	</div>
 
 	{#if assets.total > 0}
 		<section class="mt-12 print:mt-8" aria-labelledby="assets">
-			<h2 id="assets" class="mb-3">Vermögen</h2>
-			<p class="mt-1 soft">{running ? `Stand ${monthLabel(today)}.` : `Stand am 31. Dezember ${year}.`}</p>
+			<h2 id="assets" class="mb-3">{t.review.assets}</h2>
+			<p class="mt-1 soft">{running ? t.review.assetsAt(today) : t.review.assetsAtEnd(year)}</p>
 			<dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 print:grid-cols-4">
 				<div>
-					<dt class="meta">Total</dt>
+					<dt class="meta">{t.common.total}</dt>
 					<dd class="num mt-0.5 text-[length:var(--text-l)] font-semibold font-medium">{chf(assets.total)}</dd>
 					{#if prevAssets.total > 0}
-						<dd class="num meta">{chfDelta(assets.total - prevAssets.total)} seit Ende {year - 1}</dd>
+						<dd class="num meta">{t.common.sinceEndOf(chfDelta(assets.total - prevAssets.total), year - 1)}</dd>
 					{/if}
 				</div>
 				<div>
-					<dt class="meta">Frei verfügbar</dt>
+					<dt class="meta">{t.common.freelyAvailable}</dt>
 					<dd class="num mt-0.5 text-[length:var(--text-l)] font-semibold">{chf(assets.free)}</dd>
 				</div>
 				<div>
-					<dt class="meta">Gebunden</dt>
+					<dt class="meta">{t.common.tied}</dt>
 					<dd class="num mt-0.5 text-[length:var(--text-l)] font-semibold">{chf(assets.tied)}</dd>
 				</div>
 				{#if performance}
 					<div>
-						<dt class="meta">Markt</dt>
+						<dt class="meta">{t.common.market}</dt>
 						<dd class="num mt-0.5 text-[length:var(--text-l)] font-semibold">{chfDelta(performance.market)}</dd>
-						<dd class="num meta">bei {chf(performance.paidIn)} eingezahlt, seit {monthLabel(performance.since, true)}</dd>
+						<dd class="num meta">{t.review.paidIn(chf(performance.paidIn), performance.since)}</dd>
 					</div>
 				{/if}
 			</dl>
 			<ul class="mt-3 grid gap-x-8 sm:grid-cols-2 print:grid-cols-2">
-				{#each assets.byType as t (t.type)}
+				{#each assets.byType as row (row.type)}
 					<li class="flex items-baseline justify-between gap-4 py-2">
-						<span>{assetTypeInfo(t.type).label}</span>
-						<span class="num soft">{chf(t.total)}</span>
+						<span>{t.assetType[row.type]}</span>
+						<span class="num soft">{chf(row.total)}</span>
 					</li>
 				{/each}
 			</ul>
@@ -211,19 +212,19 @@
 
 	{#if checkIns.length}
 		<section class="mt-12 print:mt-8" aria-labelledby="notes">
-			<h2 id="notes" class="mb-3">Check-ins</h2>
+			<h2 id="notes" class="mb-3">{t.review.checkIns}</h2>
 			<ol class="">
 				{#each checkIns as c (c.id)}
 					<li class="grid gap-x-6 py-2.5 sm:grid-cols-[9rem_1fr] print:grid-cols-[9rem_1fr]">
-						<span class="font-medium">{monthLabel(c.asOf)}</span>
-						<span class={c.note ? 'soft' : 'text-ink-3'}>{c.note ?? 'Keine Notiz'}</span>
+						<span class="font-medium">{t.month(c.asOf)}</span>
+						<span class={c.note ? 'soft' : 'text-ink-3'}>{c.note ?? t.common.noNote}</span>
 					</li>
 				{/each}
 			</ol>
 		</section>
 	{/if}
 
-	<p class="mt-8 hidden meta print:block">Batzen, gedruckt am {new Date().toLocaleDateString('de-CH')}</p>
+	<p class="mt-8 hidden meta print:block">{t.review.printedOn(t.dateShort(new Date()))}</p>
 </article>
 </div></div></div>
 

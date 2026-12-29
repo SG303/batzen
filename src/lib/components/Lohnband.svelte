@@ -3,6 +3,9 @@
 	import { catColor } from '#lib/categories.ts';
 	import { chf, percent } from '#lib/money.ts';
 	import { forPeriod } from '#lib/prefs.svelte.ts';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/**
 	 * The income as one band: each category takes its share from the left, what stays empty
@@ -74,7 +77,7 @@
 		class="flex h-9 gap-[2px]"
 		role="group"
 		tabindex="0"
-		aria-label="Aufteilung des Einkommens: {segments.map((s) => `${s.name} CHF ${chf(forPeriod(s.value))}, ${percent(s.value, income)}`).join('; ')}"
+		aria-label={t.band.label(segments.map((s) => `${s.name} CHF ${chf(forPeriod(s.value))}, ${percent(s.value, income)}`).join('; '))}
 		onpointermove={pick}
 		onpointerdown={pick}
 		onpointerleave={() => (active = null)}

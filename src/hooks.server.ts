@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import type { Theme } from '#lib/theme.ts';
+import { DEFAULT_LANG, languages } from '#lib/i18n/index.ts';
 import { PRIVACY_COOKIE } from '#lib/privacy.svelte.ts';
 import { hasUsers, SESSION_COOKIE, validateSession } from '#lib/server/auth.ts';
 import { startBackups } from '#lib/server/backup.ts';
@@ -58,6 +59,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const cookie = event.cookies.get('theme');
 	const theme: Theme = cookie === 'light' || cookie === 'dark' ? cookie : 'system';
 	event.locals.theme = theme;
+	event.locals.lang = DEFAULT_LANG;
 	event.locals.privacy = event.cookies.get(PRIVACY_COOKIE) === '1';
 
 	const path = event.url.pathname.replace(/\/?__data\.json$/, '') || '/';
@@ -71,6 +73,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) =>
 			html
+				.replace('%lang%', languages[event.locals.lang].locale)
 				.replace('%theme.attr%', theme === 'system' ? '' : `data-theme="${theme}"`)
 				.replace('%privacy.attr%', event.locals.privacy ? 'data-privacy' : '')
 	});

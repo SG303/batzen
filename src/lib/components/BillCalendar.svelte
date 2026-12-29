@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { MONTH_NAMES, type Category, type Month, type ReservePlan, type ReserveTarget } from '#lib/domain.ts';
+	import { type Category, type Month, type ReservePlan, type ReserveTarget } from '#lib/domain.ts';
 	import { catColor } from '#lib/categories.ts';
 	import { privacy } from '#lib/privacy.svelte.ts';
 	import { chf } from '#lib/money.ts';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/**
 	 * The bills of a year that are not monthly: what falls due in which month against the steady
@@ -21,7 +24,7 @@
 		categories: Category[];
 	} = $props();
 
-	const monthName = (m: Month) => MONTH_NAMES[Number(m.slice(5)) - 1];
+	const monthName = (m: Month) => t.months[Number(m.slice(5)) - 1];
 	const isPast = (m: Month) => m < today;
 	const color = (categoryId: number) => catColor(categories.find((c) => c.id === categoryId)?.color ?? 1);
 
@@ -76,7 +79,7 @@
 		{width}
 		{height}
 		role="group"
-		aria-label="Fällige Rechnungen pro Monat und der Betrag, den du jeden Monat zur Seite legst. Die Rechnungen stehen auch in der Liste darunter."
+		aria-label={t.bills.label}
 	>
 		{#each ticks.values as t (t)}
 			<line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--line-strong)' : 'var(--line)'} stroke-width="1" />
@@ -116,7 +119,7 @@
 				fill="transparent"
 				role="button"
 				tabindex="0"
-				aria-label="{monthName(m.month)}: {m.reservedDue > 0 ? `CHF ${chf(m.reservedDue)} fällig` : 'nichts fällig'}, CHF {chf(m.setAside)} zur Seite"
+				aria-label={t.bills.monthLabel(monthName(m.month), m.reservedDue > 0 ? chf(m.reservedDue) : null, chf(m.setAside))}
 				onpointerenter={() => show(i)}
 				onpointerleave={() => (tip = null)}
 				onfocus={() => show(i)}
@@ -134,12 +137,12 @@
 		>
 			<div class="meta">{monthName(tipMonth.month)}</div>
 			<div class="font-semibold whitespace-nowrap">
-				{tipMonth.reservedDue > 0 ? `CHF ${chf(tipMonth.reservedDue)} fällig` : 'Nichts fällig'}
+				{tipMonth.reservedDue > 0 ? t.bills.due(chf(tipMonth.reservedDue)) : t.bills.nothingDue}
 			</div>
 			{#if shown.length}
 				<ul class="mt-1 max-w-[14rem] meta">
 					{#each shown.slice(0, 4) as d (d.item.id)}<li class="truncate">{d.item.name}</li>{/each}
-					{#if shown.length > 4}<li>und {shown.length - 4} weitere</li>{/if}
+					{#if shown.length > 4}<li>{t.bills.more(shown.length - 4)}</li>{/if}
 				</ul>
 			{/if}
 		</div>
@@ -147,21 +150,21 @@
 </div>
 
 <ul class="mt-3 flex flex-wrap gap-x-6 gap-y-1 meta" aria-hidden="true">
-	<li class="flex items-center gap-2"><span class="bar-key size-2.5 rounded-[3px]"></span>Fällige Rechnungen, dein Anteil</li>
-	<li class="flex items-center gap-2"><span class="h-[2px] w-3.5 rounded-full bg-accent"></span>Jeden Monat zur Seite</li>
+	<li class="flex items-center gap-2"><span class="bar-key size-2.5 rounded-[3px]"></span>{t.bills.legend}</li>
+	<li class="flex items-center gap-2"><span class="h-[2px] w-3.5 rounded-full bg-accent"></span>{t.bills.setAside}</li>
 </ul>
 
 
 <dl class="mt-4">
-	<div class="line"><dt class="k">Jeden Monat zur Seite</dt><dd class="v">{chf(plan.monthly)}</dd></div>
+	<div class="line"><dt class="k">{t.bills.setAside}</dt><dd class="v">{chf(plan.monthly)}</dd></div>
 	{#if target}
 		<div class="line">
-			<dt class="k">Soll Ende {monthName(target.month)} bereitliegen{#if target.undated}<small>Ohne {target.undated} Posten ohne Fälligkeit</small>{/if}</dt>
+			<dt class="k">{t.bills.target(monthName(target.month))}{#if target.undated}<small>{t.bills.targetWithout(target.undated)}</small>{/if}</dt>
 			<dd class="v">{chf(target.total)}</dd>
 		</div>
 	{/if}
 	{#if peak.reservedDue > 0}
-		<div class="line"><dt class="k">Teuerster Monat<small>{monthName(peak.month)}</small></dt><dd class="v">{chf(peak.reservedDue)}</dd></div>
+		<div class="line"><dt class="k">{t.bills.peak}<small>{monthName(peak.month)}</small></dt><dd class="v">{chf(peak.reservedDue)}</dd></div>
 	{/if}
 </dl>
 
@@ -175,7 +178,7 @@
 					<span>
 						{d.item.name}
 						{#if !d.reserved || d.mine < d.total}
-							<small>{[d.mine < d.total ? `dein Anteil von ${chf(d.total)}` : null, d.reserved ? null : 'nicht in der Rückstellung'].filter(Boolean).join(', ')}</small>
+							<small>{[d.mine < d.total ? t.bills.myShareOf(chf(d.total)) : null, d.reserved ? null : t.bills.notReserved].filter(Boolean).join(', ')}</small>
 						{/if}
 					</span>
 				</span>
@@ -187,9 +190,8 @@
 
 {#if plan.undated.length}
 	<p class="meta mt-4 max-w-[65ch]">
-		Ohne Fälligkeitsmonat, deshalb nicht im Kalender:
-		{plan.undated.map((u) => u.item.name).join(', ')}.
-		<a href="/posten" class="link">Monat ergänzen</a>
+		{t.bills.undated(plan.undated.map((u) => u.item.name).join(', '))}
+		<a href="/posten" class="link">{t.bills.addMonth}</a>
 	</p>
 {/if}
 

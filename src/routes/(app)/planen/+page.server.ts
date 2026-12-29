@@ -1,4 +1,5 @@
 import { fail, redirect, type ActionFailure } from '@sveltejs/kit';
+import type { Message } from '#lib/i18n/index.ts';
 import * as repo from '#lib/server/repo.ts';
 import * as f from '#lib/server/forms.ts';
 import { undoable } from '#lib/server/undo.ts';
@@ -8,12 +9,12 @@ import type { Actions } from './$types';
 async function handle<T>(
 	request: Request,
 	run: (form: FormData) => T
-): Promise<T | ActionFailure<{ error: string }>> {
+): Promise<T | ActionFailure<{ error: Message }>> {
 	const form = await request.formData();
 	try {
 		return run(form);
 	} catch (e) {
-		if (e instanceof f.FormError) return fail(400, { error: e.message });
+		if (e instanceof f.FormError) return fail(400, { error: e.reason });
 		throw e;
 	}
 }
@@ -22,12 +23,12 @@ export const actions: Actions = {
 	saveGoal: ({ request }) =>
 		handle(request, (form) => {
 			const assetId = f.optionalId(form, 'assetId') ?? null;
-			if (assetId && !repo.assetExists(assetId)) throw new f.FormError('Diese Anlage gibt es nicht mehr.');
+			if (assetId && !repo.assetExists(assetId)) throw new f.FormError({ code: 'assetGone' });
 			const target = f.optionalAmount(form, 'target');
-			if (!target) throw new f.FormError('Gib einen Zielbetrag ein, zum Beispiel 8000.');
+			if (!target) throw new f.FormError({ code: 'targetMissing' });
 			repo.saveGoal({
 				id: f.optionalId(form, 'id'),
-				name: f.text(form, 'name', 'Der Name'),
+				name: f.name(form),
 				target,
 				due: f.month(form, 'due'),
 				assetId,
@@ -45,7 +46,7 @@ export const actions: Actions = {
 
 	createScenario: async ({ request }) => {
 		const result = await handle(request, (form) =>
-			repo.saveScenario({ name: f.text(form, 'name', 'Der Name'), note: null })
+			repo.saveScenario({ name: f.name(form), note: null })
 		);
 		if (typeof result !== 'number') return result;
 		redirect(303, `/planen/${result}`);

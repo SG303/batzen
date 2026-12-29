@@ -16,7 +16,6 @@
 		compareYears,
 		currentMonth,
 		emergencyMonths,
-		monthLabel,
 		reservePlan,
 		reserveTarget,
 		savingsRate,
@@ -41,6 +40,9 @@
 	import Segmented from '#lib/components/Segmented.svelte';
 	import YearSwitch from '#lib/components/YearSwitch.svelte';
 	import type { PageProps } from './$types';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	let { data }: PageProps = $props();
 	const budget = $derived(data.data);
@@ -89,13 +91,7 @@
 		return years.includes(year - 1) ? shown(summarizeYear(budget, year - 1)) : null;
 	});
 	const compareLabel = $derived(
-		selected
-			? previousCheckIn
-				? `Gegenüber Check-in ${monthLabel(previousCheckIn.asOf)}`
-				: 'Gegenüber dem vorherigen Check-in'
-			: prev
-				? `Gegenüber ${year - 1}`
-				: 'Gegenüber dem Vorjahr'
+		previousCheckIn ? t.overview.comparedToCheckIn(previousCheckIn.asOf) : t.overview.comparedToPrevious
 	);
 	const changes = $derived(prev ? compareYears(prev, s).slice(0, 5) : []);
 
@@ -146,15 +142,15 @@
 
 	const reminder = $derived(checkInReminder(budget.checkIns, today, data.startedMonth));
 
-	const verdict = $derived(prev ? incomeVerdict(prev, s) : null);
+	const verdict = $derived(prev ? incomeVerdict(t, prev, s) : null);
 
 	const deltas = $derived(
 		prev
 			? [
-					{ label: 'Einkommen', value: s.income.counted - prev.income.counted },
-					{ label: 'Ausgaben', value: s.spending - prev.spending },
-					{ label: 'Sparen', value: s.saving - prev.saving },
-					{ label: 'Frei', value: s.free - prev.free }
+					{ label: t.common.income, value: s.income.counted - prev.income.counted },
+					{ label: t.common.spending, value: s.spending - prev.spending },
+					{ label: t.common.saving, value: s.saving - prev.saving },
+					{ label: t.common.free, value: s.free - prev.free }
 				]
 			: []
 	);
@@ -188,11 +184,11 @@
 				<dt class="k">{c.item.name}</dt>
 				<dd class="v soft">
 					{#if c.kind === 'new'}
-						neu, {chf(forPeriod(c.after))}
+						{t.common.new(chf(forPeriod(c.after)))}
 					{:else if c.kind === 'ended'}
-						weggefallen, {chfDelta(forPeriod(-c.before))}
+						{t.common.dropped(chfDelta(forPeriod(-c.before)))}
 					{:else}
-						{chf(forPeriod(c.before))} auf {chf(forPeriod(c.after))}
+						{t.common.fromTo(chf(forPeriod(c.before)), chf(forPeriod(c.after)))}
 					{/if}
 				</dd>
 			</div>
@@ -203,16 +199,16 @@
 {#snippet hero()}
 	{#if income <= 0}
 		<p class="lead">
-			{selected ? 'Zu diesem Zeitpunkt war kein Einkommen erfasst.' : `Für ${year} ist noch kein Einkommen erfasst.`}
+			{selected ? t.overview.noIncomeThen : t.overview.noIncome(year)}
 		</p>
-		<p class="mt-2"><a href="/posten?tab=einkommen" class="link">Einkommen erfassen</a></p>
+		<p class="mt-2"><a href="/posten?tab=einkommen" class="link">{t.overview.addIncome}</a></p>
 	{:else}
 		<div class="fit"><p class="big" style="--n: {chf(forPeriod(Math.abs(s.free))).length}">
-			{#if s.free >= 0}<span class="text-accent">{chf(forPeriod(s.free))}</span><small>frei</small>
-			{:else}<span class="text-critical">{chf(forPeriod(-s.free))}</span><small>zu viel</small>{/if}
+			{#if s.free >= 0}<span class="text-accent">{chf(forPeriod(s.free))}</span><small>{t.common.left}</small>
+			{:else}<span class="text-critical">{chf(forPeriod(-s.free))}</span><small>{t.common.tooMuch}</small>{/if}
 		</p></div>
 		<div class="mt-3 flex flex-wrap items-baseline gap-x-5">
-			<span class="soft">von {chf(forPeriod(income))} Franken</span>
+			<span class="soft">{t.overview.ofIncome(chf(forPeriod(income)))}</span>
 			<PeriodSwitch />
 		</div>
 	{/if}
@@ -220,31 +216,30 @@
 
 {#if empty}
 	<div class="spl"><div class="mainp"><div class="page">
-		<Head title="Übersicht" home privacy={false} />
+		<Head title={t.overview.title} home privacy={false} />
 		<section class="mt-[14vh] grid justify-items-start gap-5">
-			<h2 class="lead">Noch keine Zahlen</h2>
+			<h2 class="lead">{t.common.noFigures}</h2>
 			<p class="read soft">
-				Erfasse deine wiederkehrenden Kosten und dein Einkommen einmal. Danach reicht ein kurzer
-				Check-in ein paar Mal im Jahr.
+				{t.overview.emptyIntro}
 			</p>
 			<div class="fa">
-				<a href="/posten?neu=1" class="btn btn-primary">Ersten Posten erfassen</a>
+				<a href="/posten?neu=1" class="btn btn-primary">{t.common.firstItem}</a>
 				<form method="post" action="/einstellungen?/sample" use:enhance>
-					<button class="textbtn">Mit Beispieldaten ausprobieren</button>
+					<button class="textbtn">{t.overview.trySample}</button>
 				</form>
 			</div>
 		</section>
 	</div></div></div>
 {:else}
 	<div class="spl"><div class="mainp"><div class="page">
-		<Head title="Übersicht" home>
-			<Menu label={selected ? monthLabel(selected.asOf) : String(year)}>
+		<Head title={t.overview.title} home>
+			<Menu label={selected ? t.month(selected.asOf) : String(year)}>
 				<div class="flex flex-wrap items-center gap-x-4">
 					<YearSwitch {year} {years} href={(y) => `/?jahr=${y}`} />
 					{#if yearCheckIns.length}
-						<select class="plain" aria-label="Stand" value={selected ? String(selected.id) : ''} onchange={(e) => selectStand(e.currentTarget)}>
-							<option value="">Ganzes Jahr</option>
-							{#each yearCheckIns as c (c.id)}<option value={String(c.id)}>Check-in {monthLabel(c.asOf)}</option>{/each}
+						<select class="plain" aria-label={t.overview.state} value={selected ? String(selected.id) : ''} onchange={(e) => selectStand(e.currentTarget)}>
+							<option value="">{t.overview.wholeYear}</option>
+							{#each yearCheckIns as c (c.id)}<option value={String(c.id)}>{t.overview.checkInOf(c.asOf)}</option>{/each}
 						</select>
 					{/if}
 				</div>
@@ -253,29 +248,29 @@
 
 		{#if selected}<CheckInNote checkIn={selected} back={`/?jahr=${year}`} />{/if}
 
-		<section class="mt-14 md:mt-24" aria-label={selected ? `Stand beim Check-in ${monthLabel(selected.asOf)}` : `Budget ${year}`}>
+		<section class="mt-14 md:mt-24" aria-label={selected ? t.overview.stateAt(selected.asOf) : t.overview.budgetOf(year)}>
 			{@render hero()}
 			{#if income > 0 || out > 0}
 				<div class="mt-9 md:mt-14"><Lohnband {income} categories={s.categories} /></div>
 				<dl class="figs mt-7 mb-3 md:mt-8">
-					<div><dt>Fixkosten</dt><dd>{chf(forPeriod(s.fixed))}</dd></div>
-					<div><dt>Variabel</dt><dd>{chf(forPeriod(s.variable))}</dd></div>
-					<div><dt>Sparen</dt><dd>{chf(forPeriod(s.saving))}</dd></div>
+					<div><dt>{t.common.fixed}</dt><dd>{chf(forPeriod(s.fixed))}</dd></div>
+					<div><dt>{t.overview.variable}</dt><dd>{chf(forPeriod(s.variable))}</dd></div>
+					<div><dt>{t.common.saving}</dt><dd>{chf(forPeriod(s.saving))}</dd></div>
 				</dl>
-				<More label="Sparquote und was nicht mitzählt">
+				<More label={t.overview.aside}>
 					<div class="read soft grid gap-2 pb-2">
 						{#if rate}
 							<p>
-								Du sparst <span class="font-semibold text-ink">{decimal(rate.total)} %</span>{#if rate.planned > 0 && rate.leftover > 0}, davon {decimal(rate.planned)} % gezielt und {decimal(rate.leftover)} % bleiben übrig{/if}.
+								{t.overview.rateBefore} <span class="font-semibold text-ink">{decimal(rate.total)} %</span>{#if rate.planned > 0 && rate.leftover > 0}{t.overview.rateSplit(decimal(rate.planned), decimal(rate.leftover))}{/if}.
 							</p>
 						{/if}
 						{#if monthView && s.income.thirteenth > 0}
-							<p>Dazu kommt im Jahr der 13. Monatslohn von {chf(s.income.thirteenth * 12)}. Er zählt nicht zum Monatsbudget.</p>
+							<p>{t.overview.thirteenth(chf(s.income.thirteenth * 12))}</p>
 						{/if}
 						{#if s.excluded.length}
 							<p>
-								Nicht eingerechnet: {s.excluded.map((x) => `${x.name} ${chf(x.monthly * 12)}`).join(', ')} im Jahr.
-								<a href="/posten?tab=einkommen" class="link">Ändern</a>
+								{t.overview.excluded(s.excluded.map((x) => `${x.name} ${chf(x.monthly * 12)}`).join(', '))}
+								<a href="/posten?tab=einkommen" class="link">{t.common.change}</a>
 							</p>
 						{/if}
 					</div>
@@ -286,92 +281,91 @@
 		<div class="mt-6 md:mt-8">
 			{#if reminder.due}
 				<a href="/check-in" class="line tall">
-					<span class="k"><span class="mr-3 inline-block size-2.5 rounded-full bg-accent" aria-hidden="true"></span>Check-in fällig</span>
+					<span class="k"><span class="mr-3 inline-block size-2.5 rounded-full bg-accent" aria-hidden="true"></span>{t.overview.checkInDue}</span>
 					<ChevronRight size={18} strokeWidth={1.75} class="soft" />
 				</a>
 			{/if}
-			<Topic group="overview" title="Wohin es fliesst" answer={largest ? `am meisten für ${largest.category.name}` : ''}>
+			<Topic group="overview" title={t.overview.where} answer={largest ? t.overview.mostFor(largest.category.name) : ''}>
 				<Segmented
-										label="Darstellung"
+										label={t.overview.view}
 					options={[
-						{ value: 'list', label: 'Liste' },
-						{ value: 'chart', label: 'Fluss' }
+						{ value: 'list', label: t.overview.list },
+						{ value: 'chart', label: t.overview.flow }
 					]}
 					bind:value={prefs.flow}
 				/>
 			{#if prefs.flow === 'chart' && income > 0}<FlowChart {flow} {income} />{:else}<CategoryList categories={s.categories} {income} />{/if}
 			</Topic>
 			{#if assets.total > 0}
-				<Topic group="overview" title="Vermögen" answer={chf(assets.total)}>
-				{#if assetDelta !== null}<p class="soft mt-1">{chfDelta(assetDelta)} {selected ? 'seit letztem Check-in' : `seit Ende ${year - 1}`}</p>{/if}
+				<Topic group="overview" title={t.overview.assets} answer={chf(assets.total)}>
+				{#if assetDelta !== null}<p class="soft mt-1">{selected ? t.overview.sinceCheckIn(chfDelta(assetDelta)) : t.common.sinceEndOf(chfDelta(assetDelta), year - 1)}</p>{/if}
 				<dl class="mt-4">
-					<div class="line"><dt class="k">Frei verfügbar</dt><dd class="v">{chf(assets.free)}</dd></div>
-					<div class="line"><dt class="k">Gebunden<small>3a und Pensionskasse</small></dt><dd class="v">{chf(assets.tied)}</dd></div>
-					<div class="line"><dt class="k">Notgroschen<small>Konten geteilt durch Ausgaben</small></dt><dd class="v">{reserve === null ? '–' : `${decimal(reserve)} Monate`}</dd></div>
+					<div class="line"><dt class="k">{t.common.freelyAvailable}</dt><dd class="v">{chf(assets.free)}</dd></div>
+					<div class="line"><dt class="k">{t.common.tied}<small>{t.overview.tiedHint}</small></dt><dd class="v">{chf(assets.tied)}</dd></div>
+					<div class="line"><dt class="k">{t.common.emergencyFund}<small>{t.overview.emergencyHint}</small></dt><dd class="v">{reserve === null ? '–' : t.common.months(decimal(reserve))}</dd></div>
 				</dl>
-				<a href="/vermoegen" class="textbtn">Alle Konten</a>
+				<a href="/vermoegen" class="textbtn">{t.overview.allAccounts}</a>
 				{#if performance.length && previousCheckIn}
-					<h3 class="mt-8 font-semibold">Markt seit {monthLabel(previousCheckIn.asOf)}</h3>
+					<h3 class="mt-8 font-semibold">{t.overview.marketSince(previousCheckIn.asOf)}</h3>
 					<PerformanceList rows={performance} />
 				{/if}
 				</Topic>
 			{/if}
 			{#if showBills}
-				<Topic group="overview" title="Rechnungen" answer={running && nextBills.length ? `als Nächstes ${nextBills[0].item.name}` : ''}>
+				<Topic group="overview" title={t.overview.bills} answer={running && nextBills.length ? t.overview.nextBill(nextBills[0].item.name) : ''}>
 				<p class="read soft mt-3">
-					Leg jeden Monat <span class="font-semibold text-ink">{chf(bills.monthly)} Franken</span> zur Seite, dann ist jede Rechnung gedeckt, die nicht monatlich kommt.
+					{t.overview.setAsideBefore} <span class="font-semibold text-ink">{t.overview.setAsideAmount(chf(bills.monthly))}</span> {t.overview.setAsideAfter}
 				</p>
 				{#if running && nextBills.length}
 					<dl class="mt-3">
 						{#each nextBills as b (b.month + b.item.id)}
-							<div class="line"><dt class="k">{b.item.name}<small>{monthLabel(b.month)}</small></dt><dd class="v">{chf(b.mine)}</dd></div>
+							<div class="line"><dt class="k">{b.item.name}<small>{t.month(b.month)}</small></dt><dd class="v">{chf(b.mine)}</dd></div>
 						{/each}
 					</dl>
 				{/if}
-				<More label="Ganzes Jahr zeigen">
+				<More label={t.overview.showYear}>
 					<BillCalendar plan={bills} target={billTarget} {today} categories={budget.categories} />
 				</More>
 				</Topic>
 			{/if}
-			<Topic group="overview" title={selected ? 'Vergleich' : `Gegenüber ${year - 1}`} answer={prev ? (freeDelta === 0 ? 'gleich viel frei' : `${chf(Math.abs(forPeriod(freeDelta)))} ${freeDelta > 0 ? 'mehr' : 'weniger'} frei`) : ''}>
+			<Topic group="overview" title={selected ? t.overview.comparison : t.overview.comparedTo(year - 1)} answer={prev ? (freeDelta === 0 ? t.overview.sameLeft : (freeDelta > 0 ? t.overview.moreLeft : t.overview.lessLeft)(chf(Math.abs(forPeriod(freeDelta))))) : ''}>
 				{#if selected}<p class="soft">{compareLabel}</p>{/if}
 			{#if prev && verdict}
 				<p class="read soft mt-3 mb-3">{verdict}</p>
 				{@render deltasRows()}
 				{#if changes.length}
-					<More label="Grösste Veränderungen">
+					<More label={t.common.biggestChanges}>
 						{@render changeRows()}
 					</More>
 				{/if}
 			{:else if selected}
-				<p class="read soft mt-3">Das ist der erste Check-in. Ab dem nächsten siehst du hier, was sich dazwischen verändert hat.</p>
+				<p class="read soft mt-3">{t.overview.firstCheckIn}</p>
 			{:else}
 				<p class="read soft mt-3">
-					Sobald es Zahlen für {year - 1} gibt, siehst du hier, ob deine Ausgaben schneller wachsen
-					als dein Einkommen. Ältere Jahre kannst du im Check-in nacherfassen.
+					{t.overview.noComparison(year - 1)}
 				</p>
 			{/if}
 			</Topic>
 			{#if topItems.length}
-				<Topic group="overview" title="Die grössten Posten" answer={topItems[0].item.name}>
-				<p class="read soft mt-3 mb-3">Und wie viele Tage im Jahr du dafür arbeitest.</p>
+				<Topic group="overview" title={t.overview.topItems} answer={topItems[0].item.name}>
+				<p class="read soft mt-3 mb-3">{t.overview.topItemsHint}</p>
 				<ol>
-					{#each topItems as t (t.item.id)}
+					{#each topItems as top (top.item.id)}
 						<li class="line">
-							<span class="k">{t.item.name}<small>{dayValue > 0 ? `${decimal(t.yearly.mine / dayValue)} Arbeitstage` : ''}</small></span>
-							<span class="v">{chf(forPeriod(t.monthly.mine))}</span>
+							<span class="k">{top.item.name}<small>{dayValue > 0 ? t.overview.workdays(decimal(top.yearly.mine / dayValue)) : ''}</small></span>
+							<span class="v">{chf(forPeriod(top.monthly.mine))}</span>
 						</li>
 					{/each}
 				</ol>
-				{#if dayValue > 0}<p class="meta mt-2">Gerechnet mit {WORKDAYS_PER_YEAR} Arbeitstagen im Jahr und deinem Nettolohn.</p>{/if}
+				{#if dayValue > 0}<p class="meta mt-2">{t.overview.workdaysHint(WORKDAYS_PER_YEAR)}</p>{/if}
 				</Topic>
 			{/if}
 			{#if !selected}
-				<Topic group="overview" title="Rückblick" answer="Check-ins und Jahresrückblick">
+				<Topic group="overview" title={t.overview.review} answer={t.overview.reviewAnswer}>
 				{#each yearCheckIns as c (c.id)}
-					<a href="/?jahr={year}&stand={c.id}" class="line"><span class="k">Check-in {monthLabel(c.asOf)}<small>{c.note ?? 'Keine Notiz'}</small></span></a>
+					<a href="/?jahr={year}&stand={c.id}" class="line"><span class="k">{t.overview.checkInOf(c.asOf)}<small>{c.note ?? t.common.noNote}</small></span></a>
 				{/each}
-				<a href="/verlauf/{year}" class="line"><span class="k">Jahresrückblick {year}<small>Eine Seite zum Drucken</small></span></a>
+				<a href="/verlauf/{year}" class="line"><span class="k">{t.overview.yearReview(year)}<small>{t.overview.printable}</small></span></a>
 				</Topic>
 			{/if}
 		</div>

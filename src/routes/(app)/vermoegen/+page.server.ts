@@ -1,4 +1,5 @@
 import { fail, type ActionFailure } from '@sveltejs/kit';
+import type { Message } from '#lib/i18n/index.ts';
 import * as repo from '#lib/server/repo.ts';
 import * as f from '#lib/server/forms.ts';
 import { undoable } from '#lib/server/undo.ts';
@@ -8,18 +9,18 @@ import type { Actions } from './$types';
 async function handle<T>(
 	request: Request,
 	run: (form: FormData) => T
-): Promise<T | ActionFailure<{ error: string }>> {
+): Promise<T | ActionFailure<{ error: Message }>> {
 	const form = await request.formData();
 	try {
 		return run(form);
 	} catch (e) {
-		if (e instanceof f.FormError) return fail(400, { error: e.message });
+		if (e instanceof f.FormError) return fail(400, { error: e.reason });
 		throw e;
 	}
 }
 
 const details = (form: FormData) => ({
-	name: f.text(form, 'name', 'Der Name'),
+	name: f.name(form),
 	type: f.assetType(form),
 	provider: f.optionalText(form, 'provider'),
 	note: f.optionalText(form, 'note', 500)

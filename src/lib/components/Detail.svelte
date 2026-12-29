@@ -3,6 +3,9 @@
 	import PrivacyToggle from './PrivacyToggle.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import { onMount, tick, type Snippet } from 'svelte';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/**
 	 * An open entry with its own URL: a panel beside the list on the PC, a page without tab bar on
@@ -31,7 +34,7 @@
 
 <aside class="detail" aria-labelledby="detail-title">
 	<div class="top mb-3">
-		<button type="button" class="ib -ml-3 md:order-last md:ml-0 md:-mr-3" onclick={onclose} aria-label="Schliessen">
+		<button type="button" class="ib -ml-3 md:order-last md:ml-0 md:-mr-3" onclick={onclose} aria-label={t.common.close}>
 			<span class="phone"><ArrowLeft size={20} strokeWidth={1.75} /></span>
 			<span class="pc"><X size={18} strokeWidth={1.75} /></span>
 		</button>

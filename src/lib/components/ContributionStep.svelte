@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { monthLabel } from '#lib/domain.ts';
 	import { chf, chfDelta, parseChf, toInput } from '#lib/money.ts';
 	import { onMount, untrack } from 'svelte';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/**
 	 * Asks how much was paid into an asset since the previous check-in. Prefilled with the budget
@@ -37,11 +39,11 @@
 	}
 </script>
 
-<p class="read soft mt-3">Wie viel hast du seit dem Check-in im {monthLabel(since)} eingezahlt?</p>
+<p class="read soft mt-3">{t.checkIn.paidInQuestion(since)}</p>
 
 <form class="mt-6 grid gap-4" onsubmit={submit}>
 	<div>
-		<label class="label" for="ci-paid">Eingezahlt in CHF</label>
+		<label class="label" for="ci-paid">{t.checkIn.paidIn}</label>
 		<input
 			id="ci-paid"
 			class="field num"
@@ -53,16 +55,15 @@
 			bind:value={text}
 		/>
 		<p class="hint">
-			Laut Budget wären es ca. {chf(planned)} Franken. Trag ein, was du wirklich eingezahlt hast, auch wenn
-			es 0 ist.
+			{t.checkIn.paidInHint(chf(planned))}
 		</p>
 	</div>
 	{#if paid !== null}
 		<p class="num">
-			Saldo {chfDelta(change)}, davon Markt <span class="font-semibold">{chfDelta(change - paid)}</span>
+			{t.checkIn.marketBefore(chfDelta(change))} <span class="font-semibold">{chfDelta(change - paid)}</span>
 		</p>
 	{/if}
 	<div class="fa bar">
-		<button class="btn btn-primary" disabled={paid === null}>Weiter</button>
+		<button class="btn btn-primary" disabled={paid === null}>{t.checkIn.next}</button>
 	</div>
 </form>

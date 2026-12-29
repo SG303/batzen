@@ -14,11 +14,7 @@
 		checkInReminder,
 		contributionPrompts,
 		currentMonth,
-		dueLabel,
-		intervalLabel,
 		lastVersionUpTo,
-		monthLabel,
-		monthsAgoLabel,
 		normalizeDueMonth,
 		perYear,
 		versionAt,
@@ -31,6 +27,9 @@
 	import MonthField from '#lib/components/MonthField.svelte';
 	import PerformanceList from '#lib/components/PerformanceList.svelte';
 	import type { PageProps } from './$types';
+	import { messageText, useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	let { data, form }: PageProps = $props();
 	const budget = $derived(data.data);
@@ -97,7 +96,7 @@
 				target: 'income',
 				id: s.id,
 				name: s.name,
-				group: 'Einkommen',
+				group: t.common.income,
 				color: null,
 				variable: false,
 				current: v ? { amount: v.amount, interval: v.interval, share: 100, thirteenth: v.thirteenth, dueMonth: null } : null
@@ -106,9 +105,9 @@
 		// The "Vermögen" step comes last. Closed assets are left out. Assets fed by a saving item
 		// are followed by the question how much was paid in.
 		const prompts = contributionPrompts(budget, asOf);
-		const assets = ASSET_TYPES.flatMap((t) =>
+		const assets = ASSET_TYPES.flatMap((type) =>
 			budget.assets
-				.filter((a) => a.type === t.value && !lastVersionUpTo(a.versions, asOf)?.ended)
+				.filter((a) => a.type === type.value && !lastVersionUpTo(a.versions, asOf)?.ended)
 				.sort((a, b) => a.name.localeCompare(b.name, 'de'))
 				.flatMap((a): Entry[] => {
 					const v = versionAt(a.versions, asOf);
@@ -117,7 +116,7 @@
 						target: 'asset',
 						id: a.id,
 						name: a.name,
-						group: `Vermögen, ${t.label}`,
+						group: t.checkIn.assetGroup(t.assetType[type.value]),
 						color: null,
 						variable: false,
 						current: v ? { amount: v.balance, interval: 'monthly', share: 100, thirteenth: false, dueMonth: null } : null,
@@ -192,12 +191,12 @@
 	}
 
 	function describe(c: NonNullable<Entry['current']>, target: Entry['target']) {
-		if (target === 'asset') return `Saldo ${chfExact(c.amount)}`;
-		let text = `${chfExact(c.amount)} ${intervalLabel(c.interval)}`;
-		const due = target === 'item' ? dueLabel(c) : null;
+		if (target === 'asset') return t.checkIn.balance(chfExact(c.amount));
+		let text = `${chfExact(c.amount)} ${t.interval[c.interval]}`;
+		const due = target === 'item' ? t.due(c) : null;
 		if (due) text += `, ${due}`;
-		if (target === 'item' && c.share < 100) text += `, dein Anteil ${c.share} %`;
-		if (target === 'income' && c.thirteenth) text += ', 13 Mal';
+		if (target === 'item' && c.share < 100) text += `, ${t.common.myShare(c.share)}`;
+		if (target === 'income' && c.thirteenth) text += `, ${t.common.thirteenTimes}`;
 		return text;
 	}
 
@@ -226,7 +225,7 @@
 		)
 	);
 
-	const endedLabel = { item: 'gekündigt', income: 'beendet', asset: 'aufgelöst', contribution: '' };
+	const endedLabel = { ...t.version.ended, contribution: '' };
 
 	/** Change per month for costs and incomes, change of the balance for assets. */
 	const delta = (e: Entry, d: Decision) => {
@@ -260,7 +259,7 @@
 	);
 </script>
 
-<svelte:head><title>Check-in · Batzen</title></svelte:head>
+<svelte:head><title>{t.checkIn.title} · Batzen</title></svelte:head>
 <svelte:window
 	onkeydown={(e) => {
 		if (e.key !== 'Escape' || step === 'start') return;
@@ -271,17 +270,17 @@
 
 {#if step === 'start'}
 	<div class="spl"><div class="mainp"><div class="page">
-		<Head title="Check-in" />
+		<Head title={t.checkIn.title} />
 		<section class="mt-8 max-w-[34rem] md:mt-14">
 			<p class="lead">
-				{reminder.last ? `Der letzte war ${monthsAgoLabel(reminder.monthsAgo!)}, im ${monthLabel(reminder.last.asOf)}.` : 'Prüfe deine Zahlen in ein paar Minuten.'}
+				{reminder.last ? t.checkIn.last(reminder.monthsAgo!, reminder.last.asOf) : t.checkIn.first}
 			</p>
 			<p class="read soft mt-4">
-				Geh deine Posten und Konten einmal durch und bestätige oder korrigiere sie. Was du änderst, gilt ab dem gewählten Monat.
+				{t.checkIn.intro}
 			</p>
 			<div class="mt-7">
-				<MonthField name="asOf" id="asof" label="Stand per" bind:value={asOf} />
-				<p class="hint">Ein früherer Monat, zum Beispiel Januar 2021, erfasst vergangene Jahre nach.</p>
+				<MonthField name="asOf" id="asof" label={t.checkIn.asOf} bind:value={asOf} />
+				<p class="hint">{t.checkIn.asOfHint}</p>
 			</div>
 			<button
 				class="btn btn-primary mt-6"
@@ -293,18 +292,18 @@
 				}}
 				disabled={entries.length === 0}
 			>
-				{entries.length} Einträge durchgehen
+				{t.checkIn.start(entries.length)}
 			</button>
 			{#if entries.length === 0}
-				<p class="soft mt-4">Erfasse zuerst ein paar <a href="/posten" class="link">Posten</a>.</p>
+				<p class="soft mt-4">{t.checkIn.noItemsBefore} <a href="/posten" class="link">{t.common.itemsLink}</a>{t.checkIn.noItemsAfter}</p>
 			{/if}
 		</section>
 
 		{#if history.length}
 			<div class="mt-10">
-				<Topic title="Bisherige Check-ins" answer={String(history.length)}>
+				<Topic title={t.checkIn.previous} answer={String(history.length)}>
 					{#each history as c (c.id)}
-						<a href="/?jahr={c.asOf.slice(0, 4)}&stand={c.id}" class="line"><span class="k">{monthLabel(c.asOf)}<small>{c.note ?? 'Keine Notiz'}</small></span></a>
+						<a href="/?jahr={c.asOf.slice(0, 4)}&stand={c.id}" class="line"><span class="k">{t.month(c.asOf)}<small>{c.note ?? t.common.noNote}</small></span></a>
 					{/each}
 				</Topic>
 			</div>
@@ -316,8 +315,8 @@
 	</div>
 	<div class="spl"><div class="mainp"><div class="page max-w-[40rem]!">
 	<header class="top">
-		<button class="ib -ml-3" onclick={back} aria-label="Zurück" title="Zurück (Esc)"><ArrowLeft size={20} strokeWidth={1.75} /></button>
-		<h1 class="soft text-[length:inherit]! font-normal! tracking-normal!">Check-in {monthLabel(asOf, true)}{#if step === 'run'}<span class="num">, {index + 1} von {entries.length}</span>{/if}</h1>
+		<button class="ib -ml-3" onclick={back} aria-label={t.checkIn.back} title={t.checkIn.backTitle}><ArrowLeft size={20} strokeWidth={1.75} /></button>
+		<h1 class="soft text-[length:inherit]! font-normal! tracking-normal!">{t.checkIn.heading(asOf)}{#if step === 'run'}<span class="num">{t.checkIn.position(index + 1, entries.length)}</span>{/if}</h1>
 		<PrivacyToggle />
 	</header>
 	{#if step === 'run' && entry}
@@ -342,10 +341,10 @@
 			{:else}
 				<p class="num mt-4 text-[length:var(--text-l)]">
 					{#if entry.current}
-						{entry.variable ? 'Geschätzt ' : ''}{describe(entry.current, entry.target)}{#if entry.target === 'asset' && entry.since}<span class="soft">, {entry.since === asOf ? 'diesen Monat erfasst' : `von ${monthLabel(entry.since)}`}</span>
+						{entry.variable ? t.checkIn.estimated(describe(entry.current, entry.target)) : describe(entry.current, entry.target)}{#if entry.target === 'asset' && entry.since}<span class="soft">{entry.since === asOf ? t.checkIn.thisMonth : t.checkIn.since(entry.since)}</span>
 						{/if}
 					{:else}
-						Für diesen Monat ist {entry.target === 'asset' ? 'kein Saldo' : 'kein Betrag'} erfasst.
+						{entry.target === 'asset' ? t.checkIn.noBalance : t.checkIn.noAmount}
 					{/if}
 				</p>
 				{#if entry.detail}<p class="soft mt-1">{entry.detail}</p>{/if}
@@ -363,8 +362,8 @@
 								dueMonth={entry.current?.dueMonth ?? null}
 							/>
 							<div class="fa bar md:mt-6">
-								<button class="btn btn-primary">Übernehmen</button>
-								<button type="button" class="textbtn" onclick={() => (editing = false)}>Abbrechen</button>
+								<button class="btn btn-primary">{t.checkIn.apply}</button>
+								<button type="button" class="textbtn" onclick={() => (editing = false)}>{t.common.cancel}</button>
 							</div>
 						</form>
 					{/key}
@@ -372,20 +371,20 @@
 					<div class="fa bar md:mt-10">
 						{#if entry.current}
 							<button bind:this={primary} class="btn btn-primary basis-full md:basis-auto" onclick={() => decide({ action: 'keep' })}>
-								Stimmt so <kbd class="pc font-normal opacity-75">Enter</kbd>
+								{t.checkIn.keep} <kbd class="pc font-normal opacity-75">{t.checkIn.enterKey}</kbd>
 							</button>
 							<button class="textbtn" onclick={() => (editing = true)}>
-								{entry.target === 'asset' ? 'Neuer Saldo' : 'Anderer Betrag'}
+								{entry.target === 'asset' ? t.checkIn.newBalance : t.checkIn.otherAmount}
 							</button>
 							<button class="textbtn" onclick={() => decide({ action: 'end' })}>
-								{{ item: 'Gekündigt', income: 'Beendet', asset: 'Aufgelöst' }[entry.target]}
+								{t.version.endedMessage[entry.target]}
 							</button>
 						{:else}
 							<button bind:this={primary} class="btn btn-primary" onclick={() => (editing = true)}>
-								{entry.target === 'asset' ? 'Saldo eintragen' : 'Betrag eintragen'}
+								{entry.target === 'asset' ? t.checkIn.enterBalance : t.checkIn.enterAmount}
 							</button>
 							<button class="textbtn" onclick={() => decide({ action: 'skip' })}>
-								{isPast ? 'Gab es damals nicht' : 'Überspringen'}
+								{isPast ? t.checkIn.didNotExist : t.checkIn.skip}
 							</button>
 						{/if}
 					</div>
@@ -395,7 +394,7 @@
 	{:else if step === 'done'}
 		<section class="mt-8 pb-28 md:mt-14 md:pb-0">
 			<h2 class="lead">
-				{changes.length === 0 ? 'Alles stimmt' : `${changes.length} ${changes.length === 1 ? 'Änderung' : 'Änderungen'} ab ${monthLabel(asOf)}`}
+				{changes.length === 0 ? t.checkIn.allFine : t.checkIn.changes(changes.length, asOf)}
 			</h2>
 			{#if changes.length}
 				<ul class="mt-4">
@@ -403,38 +402,37 @@
 						{@const change = delta(e, d!)}
 						<li class="line">
 							<span class="k">{e.name}<small>{d!.action === 'end' ? endedLabel[e.target] : describe(d as Extract<Decision, { action: 'update' }>, e.target)}</small></span>
-							<span class="v num">{change >= 0 ? '+' : '−'}{chf(Math.abs(change))}{#if e.target !== 'asset'}<small>im Monat</small>{/if}</span>
+							<span class="v num">{change >= 0 ? '+' : '−'}{chf(Math.abs(change))}{#if e.target !== 'asset'}<small>{t.period.month}</small>{/if}</span>
 						</li>
 					{/each}
 				</ul>
 			{/if}
 			{#if performance.length}
-				<h2 class="mt-10 mb-1">Einzahlungen und Markt</h2>
-				<p class="soft">seit {monthLabel(paidIn[0].e.prompt!.since)}</p>
+				<h2 class="mt-10 mb-1">{t.common.contributionsAndMarket}</h2>
+				<p class="soft">{t.checkIn.sinceMonth(paidIn[0].e.prompt!.since)}</p>
 				<PerformanceList rows={performance} />
 			{/if}
-			<form method="post" action="?/apply" use:enhance={() => async ({ result, update }) => { left = result.type === 'redirect'; await update(); if (left) notify('Check-in abgeschlossen'); }} class="fm mt-10">
+			<form method="post" action="?/apply" use:enhance={() => async ({ result, update }) => { left = result.type === 'redirect'; await update(); if (left) notify(t.checkIn.finished); }} class="fm mt-10">
 				<input type="hidden" name="asOf" value={asOf} />
 				<input type="hidden" name="changes" value={payload} />
 				<input type="hidden" name="contributions" value={contributionsPayload} />
 				<div>
-					<label class="label" for="note">Notiz zu diesem Check-in</label>
+					<label class="label" for="note">{t.checkIn.note}</label>
 					<textarea
 						id="note"
 						name="note"
 						rows="3"
 						maxlength="2000"
 						class="field"
-						placeholder="Zum Beispiel: Franchise Krankenkasse auf 300 gesenkt, deshalb höhere Prämie."
+						placeholder={t.checkIn.notePlaceholder}
 						bind:value={note}
 					></textarea>
 					<p class="hint">
-						Du findest den Stand danach in der Übersicht beim Jahr {asOf.slice(0, 4)}.
-						Fehlt ein Posten? Neue erfasst du unter <a href="/posten" class="link">Posten</a>.
+						{t.checkIn.doneBefore(asOf.slice(0, 4))} <a href="/posten" class="link">{t.common.itemsLink}</a>{t.checkIn.doneAfter}
 					</p>
 				</div>
-				{#if form?.error}<p class="err" role="alert">{form.error}</p>{/if}
-				<div class="fa bar"><button class="btn btn-primary">Check-in abschliessen</button></div>
+				{#if form?.error}<p class="err" role="alert">{messageText(t, form.error)}</p>{/if}
+				<div class="fa bar"><button class="btn btn-primary">{t.checkIn.finish}</button></div>
 			</form>
 		</section>
 	{/if}

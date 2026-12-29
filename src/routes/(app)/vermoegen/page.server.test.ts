@@ -38,9 +38,9 @@ describe('Vermögen form actions', () => {
 	});
 
 	it('rejects missing names, amounts and months with a message', async () => {
-		expect(await create({ name: ' ' })).toMatchObject({ status: 400, data: { error: 'Der Name fehlt.' } });
+		expect(await create({ name: ' ' })).toMatchObject({ status: 400, data: { error: { code: 'nameMissing' } } });
 		expect(await create({ amount: 'viel' })).toMatchObject({ status: 400 });
-		expect(await create({ from: '2026-13' })).toMatchObject({ status: 400, data: { error: 'Wähle einen gültigen Monat.' } });
+		expect(await create({ from: '2026-13' })).toMatchObject({ status: 400, data: { error: { code: 'monthInvalid' } } });
 		expect(loadData().assets).toEqual([]);
 	});
 

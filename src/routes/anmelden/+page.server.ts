@@ -9,6 +9,7 @@ import {
 	setSessionCookie,
 	takeAttempt
 } from '#lib/server/auth.ts';
+import type { Message } from '#lib/i18n/index.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Only same-site paths, so the login cannot be used to send someone elsewhere. */
@@ -32,11 +33,11 @@ export const actions: Actions = {
 		const keys = attemptKeys(getClientAddress(), username);
 		const wait = takeAttempt(keys);
 		if (wait) {
-			return fail(429, { username, error: `Zu viele Fehlversuche. Versuche es in ${wait} Sekunden wieder.` });
+			return fail(429, { username, error: { code: 'tooManyAttempts', seconds: wait } satisfies Message });
 		}
 
 		const user = await authenticate(username, password);
-		if (!user) return fail(400, { username, error: 'Benutzername oder Passwort ist falsch.' });
+		if (!user) return fail(400, { username, error: { code: 'loginWrong' } satisfies Message });
 
 		clearFailures(keys);
 		setSessionCookie(cookies, request, createSession(user.id));

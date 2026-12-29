@@ -3,6 +3,9 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Logo from './Logo.svelte';
 	import PrivacyToggle from './PrivacyToggle.svelte';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/** Top line of a page: title, the eye on every page with amounts, and the page's own actions. */
 	let {
@@ -28,7 +31,7 @@
 		<p class="brand phone"><Logo />Batzen</p>
 		<h1 class="sr-only">{title}</h1>
 	{:else}
-		{#if back}<a class="ib -ml-3" href={back} aria-label="Zurück zu {backLabel}"><ArrowLeft size={20} strokeWidth={1.75} /></a>{/if}
+		{#if back}<a class="ib -ml-3" href={back} aria-label={t.nav.backTo(backLabel ?? '')}><ArrowLeft size={20} strokeWidth={1.75} /></a>{/if}
 		<h1 class={back ? 'max-md:text-[length:var(--text-h2)]!' : ''}>{title}</h1>
 	{/if}
 	{#if home}

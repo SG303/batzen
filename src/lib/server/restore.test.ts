@@ -123,13 +123,13 @@ describe('restore', () => {
 describe('parseExport', () => {
 	it('rejects files that are not an export', () => {
 		for (const raw of [null, 42, 'text', [], {}, { categories: [], items: [] }]) {
-			expect(() => parseExport(raw)).toThrow('Diese Datei ist kein Batzen-Export.');
+			expect(() => parseExport(raw)).toThrow('notAnExport');
 		}
 	});
 
 	it('names the broken entry', () => {
 		expect(brokenExport((r) => (r.items[3].versions[0].from = '2025-13'))).toThrow(
-			'Der Export ist unvollständig oder beschädigt (items[3].versions[0].from).'
+			'exportDamaged (items[3].versions[0].from)'
 		);
 	});
 

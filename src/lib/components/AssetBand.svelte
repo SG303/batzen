@@ -1,6 +1,9 @@
 <script lang="ts">
 	import type { AssetSummary } from '#lib/domain.ts';
 	import { chf } from '#lib/money.ts';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/**
 	 * Total assets as one band: money on accounts (the emergency fund), other freely available
@@ -10,9 +13,9 @@
 
 	const segments = $derived(
 		[
-			{ key: 'cash', label: 'Auf Konten', value: summary.cash },
-			{ key: 'free', label: 'Übrige frei', value: summary.free - summary.cash },
-			{ key: 'tied', label: 'Gebunden', value: summary.tied }
+			{ key: 'cash', label: t.assets.cash, value: summary.cash },
+			{ key: 'free', label: t.assets.otherFree, value: summary.free - summary.cash },
+			{ key: 'tied', label: t.common.tied, value: summary.tied }
 		].filter((s) => s.value > 0)
 	);
 </script>

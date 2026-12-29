@@ -6,20 +6,23 @@
 	import ThemeChoice from '#lib/components/ThemeChoice.svelte';
 	import { VERSION } from '#lib/version.ts';
 	import type { PageProps } from './$types';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	let { data }: PageProps = $props();
 
 	const links = [
-		{ href: '/verlauf', label: 'Verlauf', note: 'Jahre vergleichen, Jahresrückblick', icon: ChartColumn },
-		{ href: '/planen', label: 'Planen', note: 'Sparziele und Was wäre wenn', icon: Compass },
-		{ href: '/einstellungen', label: 'Einstellungen', note: 'Kategorien, Daten, Konto, Benutzer', icon: Settings }
+		{ href: '/verlauf', label: t.nav.history, note: t.more.historyHint, icon: ChartColumn },
+		{ href: '/planen', label: t.nav.planning, note: t.more.planningHint, icon: Compass },
+		{ href: '/einstellungen', label: t.nav.settings, note: t.more.settingsHint, icon: Settings }
 	];
 </script>
 
-<svelte:head><title>Mehr · Batzen</title></svelte:head>
+<svelte:head><title>{t.more.title} · Batzen</title></svelte:head>
 
 <div class="spl"><div class="mainp"><div class="page">
-	<Head title="Mehr" privacy={false} />
+	<Head title={t.more.title} privacy={false} />
 	<ul class="mt-5">
 		{#each links as l (l.href)}
 			<li>
@@ -30,8 +33,8 @@
 			</li>
 		{/each}
 	</ul>
-	<p class="label mt-8 mb-0!">Darstellung</p>
+	<p class="label mt-8 mb-0!">{t.theme.label}</p>
 	<ThemeChoice />
-	<form method="post" action="/einstellungen?/logout" class="mt-6"><button class="textbtn">Abmelden</button></form>
-	<p class="meta mt-6">Angemeldet als {data.user.username}. Version {VERSION}</p>
+	<form method="post" action="/einstellungen?/logout" class="mt-6"><button class="textbtn">{t.settings.logout}</button></form>
+	<p class="meta mt-6">{t.more.account(data.user.username, VERSION)}</p>
 </div></div></div>

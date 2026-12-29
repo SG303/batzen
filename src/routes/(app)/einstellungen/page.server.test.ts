@@ -14,7 +14,7 @@ function post(
 	const body = new FormData();
 	for (const [k, v] of Object.entries(fields)) body.set(k, v);
 	const request = new Request('http://localhost/einstellungen', { method: 'POST', body });
-	const locals = { user: { ...user, sessionId: 'test' } };
+	const locals = { lang: 'de', user: { ...user, sessionId: 'test' } };
 	return (actions[action] as (e: unknown) => unknown)({ request, locals, getClientAddress: () => client });
 }
 
@@ -30,13 +30,13 @@ describe('Benutzer form actions', () => {
 		const fields = { username: 'neu', password: 'start-password-1' };
 		expect(await post('addUser', admin, { ...fields, current: 'wrong-password' })).toMatchObject({
 			status: 400,
-			data: { users: 'Dein Passwort stimmt nicht.' }
+			data: { users: { code: 'ownPasswordWrong' } }
 		});
 		expect(await post('addUser', admin, fields)).toMatchObject({ status: 400 });
 		expect(names()).toEqual(['admin']);
 
 		expect(await post('addUser', admin, { ...fields, current: 'correct-horse-1' })).toEqual({
-			usersDone: 'Benutzer «neu» hinzugefügt.'
+			usersDone: { code: 'userAdded', username: 'neu' }
 		});
 		expect(names()).toEqual(['admin', 'neu']);
 	});
@@ -45,7 +45,7 @@ describe('Benutzer form actions', () => {
 		const id = (await createUser('weg', 'start-password-1'))!;
 		expect(await post('deleteUser', admin, { id: String(id), current: 'wrong-password' })).toMatchObject({
 			status: 400,
-			data: { users: 'Dein Passwort stimmt nicht.', deleting: id }
+			data: { users: { code: 'ownPasswordWrong' }, deleting: id }
 		});
 		expect(names()).toContain('weg');
 
@@ -59,7 +59,7 @@ describe('Benutzer form actions', () => {
 		for (let i = 0; i < 5; i++) await post('addUser', user, { ...fields, current: `wrong-${i}` }, '10.2.0.2');
 		expect(await post('addUser', user, { ...fields, current: 'correct-horse-1' }, '10.2.0.2')).toMatchObject({
 			status: 400,
-			data: { users: 'Zu viele Fehlversuche. Versuche es in 60 Sekunden wieder.' }
+			data: { users: { code: 'tooManyAttempts', seconds: 60 } }
 		});
 		expect(names()).not.toContain('versuch');
 	});
@@ -73,7 +73,7 @@ describe('category deletion', () => {
 		const scenario = saveScenario({ name: 'Move', note: null });
 		setScenarioChanges(scenario, [{ type: 'addItem', name: 'Rent', categoryId: category.id, kind: 'fixed', amount: 100_000, interval: 'monthly', share: 100 }]);
 		expect(await post('deleteCategory', { id: 1, username: 'admin' }, { id: String(category.id) })).toMatchObject({
-			status: 400, data: { category: expect.stringContaining('Szenario') }
+			status: 400, data: { category: { code: 'categoryInUse' } }
 		});
 		expect(loadData().categories).toContainEqual(category);
 		const exported = JSON.parse(JSON.stringify(loadData()));

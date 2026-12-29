@@ -3,7 +3,6 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
 		incomeMonthly,
-		intervalLabel,
 		KINDS,
 		versionAt,
 		versionMonthly,
@@ -18,6 +17,9 @@
 	import { untrack } from 'svelte';
 	import AmountFields from './AmountFields.svelte';
 	import Segmented from './Segmented.svelte';
+	import { failureText, useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/**
 	 * Add a change to a scenario (change = null) or edit the one at `index`. Existing items and incomes
@@ -112,14 +114,14 @@
 	const modes = $derived<{ value: Mode; label: string }[]>(
 		selected?.target === 'income'
 			? [
-					{ value: 'percent', label: 'In Prozent' },
-					{ value: 'amount', label: 'Neuer Betrag' },
-					{ value: 'remove', label: 'Fällt weg' }
+					{ value: 'percent', label: t.change.percent },
+					{ value: 'amount', label: t.change.amount },
+					{ value: 'remove', label: t.change.remove }
 				]
 			: [
-					{ value: 'amount', label: 'Neuer Betrag' },
-					{ value: 'percent', label: 'In Prozent' },
-					{ value: 'remove', label: 'Fällt weg' }
+					{ value: 'amount', label: t.change.amount },
+					{ value: 'percent', label: t.change.percent },
+					{ value: 'remove', label: t.change.remove }
 				]
 	);
 
@@ -139,18 +141,18 @@
 	const currentLabel = $derived.by(() => {
 		if (!selected) return '';
 		const v = selected.version;
-		const base = `Heute ${chfExact(v.amount)} ${intervalLabel(v.interval)}`;
-		if (selected.target === 'income') return (v as IncomeVersion).thirteenth ? `${base}, 13 Mal im Jahr` : base;
+		const base = t.change.today(`${chfExact(v.amount)} ${t.interval[v.interval]}`);
+		if (selected.target === 'income') return (v as IncomeVersion).thirteenth ? `${base}, ${t.common.thirteenTimesAYear}` : base;
 		const share = (v as ItemVersion).share;
-		return share < 100 ? `${base}, dein Anteil ${share} %` : base;
+		return share < 100 ? `${base}, ${t.common.myShare(share)}` : base;
 	});
 
 	const submit: SubmitFunction = () => {
 		// Read before saving: afterwards this form may be gone
-		const message = change ? 'Gespeichert' : 'Änderung hinzugefügt';
+		const message = change ? t.common.saved : t.change.added;
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
-				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+				error = failureText(t, result.data);
 				return;
 			}
 			error = '';
@@ -168,15 +170,15 @@
 	{#if index !== null}<input type="hidden" name="index" value={index} />{/if}
 
 	<div>
-		<label class="label" for="change-what">Was ändert sich</label>
+		<label class="label" for="change-what">{t.change.what}</label>
 		<select id="change-what" name="what" class="field" bind:value={what} onchange={picked} required>
-			<option value="" disabled>Bitte wählen</option>
-			<optgroup label="Neu dazu">
-				<option value="newItem">Neuer Posten</option>
-				<option value="newIncome">Neues Einkommen</option>
+			<option value="" disabled>{t.change.choose}</option>
+			<optgroup label={t.change.addGroup}>
+				<option value="newItem">{t.items.new}</option>
+				<option value="newIncome">{t.items.newIncome}</option>
 			</optgroup>
 			{#if incomes.length}
-				<optgroup label="Einkommen">
+				<optgroup label={t.common.income}>
 					{#each incomes as s (s.id)}<option value="income:{s.id}">{s.name}</option>{/each}
 				</optgroup>
 			{/if}
@@ -191,10 +193,10 @@
 	{#if selected}
 		<input type="hidden" name="mode" value={mode} />
 		<p class="meta">{currentLabel}</p>
-		<Segmented label="Art der Änderung" options={modes} bind:value={mode} />
+		<Segmented label={t.change.mode} options={modes} bind:value={mode} />
 		{#if mode !== 'remove'}
 			<div>
-					<label class="label" for="change-value">{mode === 'percent' ? 'Prozent vom heutigen Betrag' : `Neuer Betrag in CHF, ${intervalLabel(selected.version.interval)}`}</label>
+					<label class="label" for="change-value">{mode === 'percent' ? t.change.percentLabel : t.change.amountLabel(t.interval[selected.version.interval])}</label>
 					<input
 						id="change-value"
 						name="value"
@@ -210,25 +212,25 @@
 		{#if preview}
 			<p class="meta">
 				{mode === 'remove'
-					? `Fällt weg: ${chf(preview.before)} Franken im Monat.`
-					: `Entspricht ${chf(preview.after)} statt ${chf(preview.before)} Franken im Monat${selected.target === 'item' ? ' für dich' : ''}.`}
+					? t.change.previewRemove(chf(preview.before))
+					: t.change.preview(chf(preview.after), chf(preview.before), selected.target === 'item')}
 			</p>
 		{/if}
 	{:else if what === 'newItem'}
 		<div>
-			<label class="label" for="change-name">Name</label>
-			<input id="change-name" name="name" class="field" value={added?.name ?? ''} required autocomplete="off" placeholder="z. B. GA 2. Klasse" />
+			<label class="label" for="change-name">{t.common.name}</label>
+			<input id="change-name" name="name" class="field" value={added?.name ?? ''} required autocomplete="off" placeholder={t.change.itemPlaceholder} />
 		</div>
 		<div>
-			<label class="label" for="change-category">Kategorie</label>
+			<label class="label" for="change-category">{t.common.category}</label>
 			<select id="change-category" name="categoryId" class="field" value={added?.type === 'addItem' ? added.categoryId : budget.categories[0]?.id}>
 				{#each budget.categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
 			</select>
 		</div>
 		<div>
-			<span class="label">Art</span>
+			<span class="label">{t.common.kind}</span>
 			<input type="hidden" name="kind" value={kind} />
-			<Segmented label="Art" options={KINDS} bind:value={kind} />
+			<Segmented label={t.common.kind} options={KINDS.map(({ value }) => ({ value, label: t.kind[value] }))} bind:value={kind} />
 		</div>
 		<AmountFields
 			variant="item"
@@ -240,8 +242,8 @@
 		/>
 	{:else if what === 'newIncome'}
 		<div>
-			<label class="label" for="change-name">Name</label>
-			<input id="change-name" name="name" class="field" value={added?.name ?? ''} required autocomplete="off" placeholder="z. B. Nebenjob" />
+			<label class="label" for="change-name">{t.common.name}</label>
+			<input id="change-name" name="name" class="field" value={added?.name ?? ''} required autocomplete="off" placeholder={t.change.incomePlaceholder} />
 		</div>
 		<AmountFields
 			variant="income"
@@ -255,7 +257,7 @@
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
 	<div class="fa bar">
-		<button class="btn btn-primary" disabled={!what || (!!change && !dirty)}>{change ? 'Speichern' : 'Änderung hinzufügen'}</button>
-		<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>
+		<button class="btn btn-primary" disabled={!what || (!!change && !dirty)}>{change ? t.common.save : t.scenario.addChange}</button>
+		<button type="button" class="textbtn" onclick={onclose}>{t.common.cancel}</button>
 	</div>
 </form>

@@ -2,6 +2,7 @@ import type { Cookies } from '@sveltejs/kit';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { and, asc, eq, lt, ne, sql } from 'drizzle-orm';
+import type { Message } from '#lib/i18n/index.ts';
 import { db, schema } from './db';
 
 const { users, sessions } = schema;
@@ -58,17 +59,17 @@ export function normalizeUsername(value: string): string {
 }
 
 /** Returns an error message, or null when the username is acceptable. */
-export function checkUsername(username: string): string | null {
+export function checkUsername(username: string): Message | null {
 	if (!/^[a-z0-9._-]{2,32}$/.test(username)) {
-		return 'Der Benutzername braucht 2 bis 32 Zeichen: Buchstaben a–z, Ziffern, Punkt, Binde- oder Unterstrich.';
+		return { code: 'usernameInvalid' };
 	}
 	return null;
 }
 
-export function checkPassword(password: string, repeat: string): string | null {
-	if (password.length < PASSWORD_MIN) return `Das Passwort braucht mindestens ${PASSWORD_MIN} Zeichen.`;
-	if (password.length > 200) return 'Das Passwort darf höchstens 200 Zeichen lang sein.';
-	if (password !== repeat) return 'Die beiden Passwörter stimmen nicht überein.';
+export function checkPassword(password: string, repeat: string): Message | null {
+	if (password.length < PASSWORD_MIN) return { code: 'passwordTooShort', min: PASSWORD_MIN };
+	if (password.length > 200) return { code: 'passwordTooLong' };
+	if (password !== repeat) return { code: 'passwordsDiffer' };
 	return null;
 }
 
