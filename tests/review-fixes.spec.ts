@@ -40,7 +40,7 @@ for (const variant of ['item', 'income', 'asset'] as const) {
 		await restore(page.request, data);
 		await page.goto(variant === 'asset' ? '/vermoegen' : `/posten${variant === 'income' ? '?tab=einkommen' : ''}`);
 		await page.waitForLoadState('networkidle');
-		await page.getByRole('button', { name: new RegExp(`Test ${variant}`) }).first().click();
+		await page.getByRole('link', { name: new RegExp(`Test ${variant}`) }).first().click();
 		await page.getByRole('button', { name: 'Eintrag ab Januar 2020 bearbeiten', exact: true }).click();
 		await expect(page.locator('#version-amount')).toHaveValue('100');
 		await page.locator('#version-amount').fill('999');
@@ -108,7 +108,7 @@ test('asset-only historical snapshots and year reviews remain accessible', async
 		} }]
 	});
 	await page.goto('/?jahr=2021&stand=1');
-	await expect(page.getByText('So sah es beim Check-in im Mai 2021 aus.')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Stand beim Check-in Mai 2021' })).toBeVisible();
 	await expect(page.getByText('Historical check-in', { exact: true })).toBeVisible();
 	await expect(page.getByText(/^1['’]234$/).first()).toBeVisible();
 	const review = await page.goto('/verlauf/2021');
