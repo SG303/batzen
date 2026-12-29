@@ -128,6 +128,169 @@ test('unsaved changes are only lost after confirming', async ({ page }) => {
 	expect((await exported(page)).items.some((i: { name: string }) => i.name === 'Miete')).toBe(true);
 });
 
+const QUESTION = 'Ungespeicherte Änderungen verwerfen?';
+
+/** Collects the questions of the page; every one is answered with `answer.accept` */
+function watchQuestions(page: Page) {
+	const answer = { accept: false, asked: [] as string[] };
+	page.on('dialog', (d) => {
+		answer.asked.push(d.message());
+		return answer.accept ? d.accept() : d.dismiss();
+	});
+	return answer;
+}
+
+test('deleting an entry with unsaved changes does not ask and offers to undo at once', async ({ page }) => {
+	const before = await exported(page);
+	const answer = watchQuestions(page);
+	for (const [path, field, name] of [
+		['/posten?posten=1', 'Name', 'Miete'],
+		['/posten?einkommen=1', 'Name', 'Lohn'],
+		['/vermoegen?anlage=1', 'Name', 'Vorsorgekonto'],
+		['/planen?ziel=1', 'Wofür', 'Reise'],
+		['/posten?posten=1', 'Betrag in CHF', 'Miete']
+	]) {
+		await open(page, path);
+		// An unfinished amount in the history counts as well; its form hides "Löschen" until it is closed
+		if (field === 'Betrag in CHF') {
+			await page.getByLabel('Name', { exact: true }).fill('Geändert');
+			await page.getByRole('button', { name: 'Neuer Betrag' }).click();
+			await page.getByLabel(field).fill('777');
+			await page.getByRole('button', { name: 'Abbrechen' }).click();
+		} else await page.getByLabel(field, { exact: true }).fill('Geändert');
+		await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+		await expect(page.getByRole('status'), path).toHaveText(`«${name}» gelöscht`);
+		await expect(panel(page)).toHaveCount(0);
+		await undo(page).click();
+		await expect(page.getByRole('status')).toHaveText('Wiederhergestellt');
+		expect(await exported(page), path).toEqual(before);
+	}
+
+	// Beside an unfinished change of the scenario, on the PC
+	if (!phone(page)) {
+		await open(page, '/planen/1?aenderung=0');
+		await page.getByLabel(/^Neuer Betrag in CHF/).fill('2222');
+		await page.getByRole('button', { name: 'Szenario löschen' }).click();
+		await expect(page.getByRole('status')).toHaveText('«Umzug» gelöscht');
+		await undo(page).click();
+		await expect(page.getByRole('status')).toHaveText('Wiederhergestellt');
+		expect(await exported(page)).toEqual(before);
+	}
+
+	await open(page, '/?jahr=2024&stand=1');
+	await page.getByRole('button', { name: 'Notiz bearbeiten' }).click();
+	await page.getByLabel('Notiz', { exact: true }).fill('Geändert');
+	await page.getByRole('button', { name: 'Check-in löschen' }).click();
+	await expect(page.getByRole('status')).toHaveText('Check-in Januar 2024 gelöscht');
+	expect(answer.asked).toEqual([]);
+});
+
+for (const [kind, path, button, other] of [
+	['item', '/posten?posten=1', 'Neuer Betrag', /^Versicherung /],
+	['income', '/posten?einkommen=1', 'Neuer Betrag', null],
+	['asset', '/vermoegen?anlage=1', 'Neuer Saldo', null]
+] as const) {
+	test(`an unfinished amount of an ${kind} is only lost after confirming`, async ({ page }) => {
+		const before = await exported(page);
+		const answer = watchQuestions(page);
+		const list = path.split('?')[0];
+		await open(page, list + (kind === 'income' ? '?tab=einkommen' : ''));
+		const listUrl = page.url();
+		await page.getByRole('link', { name: { item: /^Miete /, income: /^Lohn /, asset: /^Vorsorgekonto / }[kind] }).click();
+		const close = page.getByRole('button', { name: 'Schliessen', exact: true });
+		const amount = page.locator('#version-amount');
+
+		// Opened but nothing changed: no question
+		await page.getByRole('button', { name: button }).click();
+		await expect(amount).toBeVisible();
+		await close.click();
+		await expect(page).toHaveURL(listUrl);
+		expect(answer.asked).toEqual([]);
+
+		await page.getByRole('link', { name: { item: /^Miete /, income: /^Lohn /, asset: /^Vorsorgekonto / }[kind] }).click();
+		await page.getByRole('button', { name: button }).click();
+		await amount.fill('777');
+		const ways = [() => close.click(), () => page.keyboard.press('Escape'), () => page.goBack()];
+		if (!phone(page)) {
+			if (other) ways.push(() => page.getByRole('link', { name: other }).click());
+			ways.push(() => page.getByRole('navigation').getByRole('link', { name: 'Verlauf' }).click());
+		}
+		for (const [i, leave] of ways.entries()) {
+			await leave();
+			await expect.poll(() => answer.asked.length, `way ${i}`).toBe(i + 1);
+			await expect(amount).toHaveValue('777');
+			await expect(page).toHaveURL(new RegExp(path.replace('?', '\\?') + '$'));
+		}
+		expect(new Set(answer.asked)).toEqual(new Set([QUESTION]));
+
+		// Cancelled or saved: nothing left to ask
+		const asked = answer.asked.length;
+		await page.getByRole('button', { name: 'Abbrechen' }).click();
+		await page.getByRole('button', { name: button }).click();
+		await amount.fill('1777');
+		await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+		await expect(page.getByRole('status')).toHaveText('Gespeichert');
+		await close.click();
+		await expect(page).toHaveURL(listUrl);
+		expect(answer.asked).toHaveLength(asked);
+		expect(await exported(page)).not.toEqual(before);
+	});
+}
+
+test('renaming a scenario, notes and a running check-in ask before they are lost', async ({ page }) => {
+	const answer = watchQuestions(page);
+	const asked = async (n: number) => {
+		await expect.poll(() => answer.asked.length).toBe(n);
+		expect(new Set(answer.asked)).toEqual(new Set([QUESTION]));
+	};
+	await open(page, '/planen/1');
+	const rename = page.getByRole('link', { name: 'Szenario umbenennen' });
+	const close = page.getByRole('button', { name: 'Schliessen', exact: true });
+	await rename.click();
+	await close.click();
+	await expect(page).toHaveURL(/\/planen\/1$/);
+	expect(answer.asked).toEqual([]);
+	await rename.click();
+	await page.getByLabel('Name', { exact: true }).fill('Neuer Name');
+	await close.click();
+	await asked(1);
+	await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Neuer Name');
+	await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Neuer Name' })).toBeVisible();
+	await expect(page).toHaveURL(/\/planen\/1$/);
+	await rename.click();
+	await page.getByLabel('Name', { exact: true }).fill('Verworfen');
+	await page.getByRole('button', { name: 'Abbrechen' }).click();
+	await expect(page).toHaveURL(/\/planen\/1$/);
+	await asked(1);
+
+	await open(page, '/?jahr=2024&stand=1');
+	await page.getByRole('button', { name: 'Notiz bearbeiten' }).click();
+	const note = page.getByLabel('Notiz', { exact: true });
+	await note.fill('Neue Notiz');
+	const stand = page.getByLabel('Stand', { exact: true });
+	await stand.selectOption('2');
+	await asked(2);
+	await expect(note).toHaveValue('Neue Notiz');
+	await expect(stand).toHaveValue('1'); // still shows what is on the page
+	await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+	await expect(page.getByRole('status')).toHaveText('Gespeichert');
+	await stand.selectOption('2');
+	await expect(page.getByRole('heading', { name: 'Stand beim Check-in Juni 2024' })).toBeVisible();
+	await asked(2);
+
+	await page.getByRole('navigation').filter({ visible: true }).getByRole('link', { name: 'Check-in' }).click();
+	await page.getByRole('button', { name: /Einträge durchgehen/ }).click();
+	await page.getByRole('button', { name: /Stimmt so/ }).click();
+	await page.goBack();
+	await asked(3);
+	await expect(page.getByText('2 von')).toBeVisible();
+	answer.accept = true;
+	await page.goBack();
+	await asked(4);
+	await expect(page.getByRole('heading', { name: 'Stand beim Check-in Juni 2024' })).toBeVisible();
+});
+
 test('every page can be reached from the navigation', async ({ page }) => {
 	await open(page, '/');
 	const nav = page.getByRole('navigation').filter({ visible: true });

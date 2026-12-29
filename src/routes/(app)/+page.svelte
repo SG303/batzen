@@ -97,7 +97,10 @@
 	);
 	const changes = $derived(prev ? compareYears(prev, s).slice(0, 5) : []);
 
-	function selectStand(value: string) {
+	function selectStand(select: HTMLSelectElement) {
+		const { value } = select;
+		// Follows the page: it stays there when an unsaved note is kept
+		select.value = selected ? String(selected.id) : '';
 		goto(value ? `/?jahr=${year}&stand=${value}` : `/?jahr=${year}`, { reset: false });
 	}
 
@@ -198,7 +201,7 @@
 				class="field order-last flex-1 basis-full md:order-none md:flex-none md:basis-auto"
 				aria-label="Stand"
 				value={selected ? String(selected.id) : ''}
-				onchange={(e) => selectStand(e.currentTarget.value)}
+				onchange={(e) => selectStand(e.currentTarget)}
 			>
 				<option value="">Ganzes Jahr</option>
 				{#each yearCheckIns as c (c.id)}

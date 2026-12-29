@@ -20,6 +20,7 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 - The tab bar on the phone has five entries. History, planning and settings are under "Mehr", together with the switch for light and dark, which is at the bottom of the sidebar on a PC.
 - The overview shows the list first and the flow diagram one tap away; a device that already has a choice keeps it. Categories in the items list can be folded.
 - The check-in hides the navigation while you go through the entries. On a PC, Enter confirms and Esc goes back.
+- Before unsaved changes are lost the app now also asks for an unfinished amount in the history, the name and note of a scenario, the note of a check-in and a running check-in.
 - Your own share is a number field and takes any whole percentage, e.g. 33 %, instead of steps of five.
 - The app checks its settings at startup and **does not start with an invalid one**. Until now a wrong `BACKUP_HOUR` or `BACKUP_KEEP` was silently replaced by the default, and an unknown `TZ` by UTC. The log names the setting and what is allowed. Before updating, compare your settings with `.env.example`; `BACKUP_KEEP=0` is no longer allowed.
 - An empty `BACKUP_HOUR` or `BACKUP_KEEP` now means the default instead of 0.
@@ -27,6 +28,7 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Saving the note of a check-in no longer leads to the check-in page.
 - Backups are now checked completely, including the indexes (`integrity_check` instead of `quick_check`).
 - Before an update changes the database, a copy is now always made. Without `BACKUP_DIR` it goes to the folder `backups` next to the database; until now there was none in that case.
 

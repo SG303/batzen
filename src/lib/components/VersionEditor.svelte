@@ -26,9 +26,13 @@
 		variant,
 		ownerId,
 		versions,
-		busy = $bindable(false)
+		busy = $bindable(false),
+		dirty = $bindable(false)
 	}: {
+		/** An amount is being entered */
 		busy?: boolean;
+		/** ... and something was typed or chosen */
+		dirty?: boolean;
 		variant: 'item' | 'income' | 'asset';
 		ownerId: number;
 		versions: (ItemVersion | IncomeVersion | AssetVersion)[];
@@ -53,10 +57,11 @@
 	const ended = $derived({ item: 'Gekündigt', income: 'Beendet', asset: 'Aufgelöst' }[variant]);
 	const endFrom = $derived({ item: 'Gekündigt ab', income: 'Beendet ab', asset: 'Aufgelöst ab' }[variant]);
 
-	function open(next: Mode) {
+	function open(next: Mode | null) {
 		mode = next;
+		dirty = false;
 		error = '';
-		from = next.kind === 'edit' ? next.version.from : currentMonth();
+		from = next?.kind === 'edit' ? next.version.from : currentMonth();
 	}
 
 	function describe(v: ItemVersion | IncomeVersion | AssetVersion): string {
@@ -70,25 +75,33 @@
 		return text;
 	}
 
-	const submit: SubmitFunction = ({ action }) => {
+	const save: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
 				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
 				return;
 			}
 			const message = mode?.kind === 'end' ? ended : 'Gespeichert';
-			mode = null;
+			open(null);
 			await update({ reset: false });
-			// A deletion has its own message with "Rückgängig"
-			if (action.search.endsWith('/saveVersion') || action.search.endsWith('/saveIncomeVersion')) notify(message);
+			notify(message);
 		};
 	};
+
+	/** Deleting another entry leaves an unfinished amount alone */
+	const remove =
+		(id: number): SubmitFunction =>
+		() =>
+		async ({ update }) => {
+			if (mode?.kind === 'edit' && mode.version.id === id) open(null);
+			await update({ reset: false });
+		};
 </script>
 
 <div class="gh"><h3>Verlauf</h3><span class="c">{variant === 'asset' ? 'Saldo' : 'Betrag'} in CHF</span></div>
 
 {#if mode}
-	<form method="post" action={saveAction} use:enhance={submit} class="fm border-b border-rule">
+	<form method="post" action={saveAction} use:enhance={save} oninput={() => (dirty = true)} class="fm border-b border-rule">
 		<input type="hidden" name={ownerField} value={ownerId} />
 		{#if mode.kind === 'edit'}<input type="hidden" name="versionId" value={mode.version.id} />{/if}
 		{#if mode.kind === 'end' || (mode.kind === 'edit' && mode.version.ended)}
@@ -120,7 +133,7 @@
 
 		<div class="fa bar">
 			<button class="btn btn-primary">{mode.kind === 'end' ? endWord : 'Speichern'}</button>
-			<button type="button" class="btn" onclick={() => (mode = null)}>Abbrechen</button>
+			<button type="button" class="btn" onclick={() => open(null)}>Abbrechen</button>
 		</div>
 	</form>
 {:else}
@@ -147,7 +160,7 @@
 			<button type="button" class="ib" aria-label="Eintrag ab {monthLabel(v.from)} bearbeiten" onclick={() => open({ kind: 'edit', version: v })}>
 				<Pencil size={16} strokeWidth={1.75} />
 			</button>
-			<form method="post" action={deleteAction} use:enhance={submit}>
+			<form method="post" action={deleteAction} use:enhance={remove(v.id)}>
 				<input type="hidden" name="id" value={v.id} />
 				<button
 					class="ib hover:text-critical"

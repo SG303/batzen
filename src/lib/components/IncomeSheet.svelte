@@ -27,6 +27,17 @@
 	let error = $state('');
 	/** An amount is being entered in the history; then that form has the main button */
 	let busy = $state(false);
+	/** Unsaved changes: in these fields, or an unfinished amount in the history */
+	let touched = $state(false);
+	let amountDirty = $state(false);
+	$effect(() => {
+		dirty = touched || amountDirty;
+	});
+	/** Nothing to lose any more; also right away, not only with the next effect */
+	function clean() {
+		touched = amountDirty = false;
+		dirty = false;
+	}
 
 	const submit =
 		(closeAfter: boolean): SubmitFunction =>
@@ -37,7 +48,7 @@
 				return;
 			}
 			error = '';
-			dirty = false;
+			clean();
 			await update({ reset: false });
 			notify(source ? 'Gespeichert' : 'Einkommen erfasst');
 			if (closeAfter) onclose();
@@ -48,7 +59,7 @@
 	method="post"
 	action={source ? here('updateIncome') : here('createIncome')}
 	use:enhance={submit(!source)}
-	oninput={() => (dirty = true)}
+	oninput={() => (touched = true)}
 	class="fm"
 >
 	{#if source}<input type="hidden" name="id" value={source.id} />{/if}
@@ -93,7 +104,7 @@
 
 	{#if !busy}
 		<div class="fa bar">
-			<button class="btn btn-primary" disabled={!!source && !dirty}>{source ? 'Speichern' : 'Einkommen erfassen'}</button>
+			<button class="btn btn-primary" disabled={!!source && !touched}>{source ? 'Speichern' : 'Einkommen erfassen'}</button>
 			{#if source}
 				<button class="btn btn-danger" form="delete-entry"><Trash size={16} strokeWidth={1.75} />Löschen</button>
 			{:else}
@@ -104,14 +115,15 @@
 </form>
 
 {#if source}
-	<VersionEditor variant="income" ownerId={source.id} versions={source.versions} bind:busy />
+	<VersionEditor variant="income" ownerId={source.id} versions={source.versions} bind:busy bind:dirty={amountDirty} />
 
 	<form
 		method="post"
 		action="?/deleteIncome"
 		id="delete-entry"
 		use:enhance={() =>
-			async ({ update }) => {
+			async ({ result, update }) => {
+				if (result.type === 'success') clean();
 				await update();
 				onclose();
 			}}

@@ -1,14 +1,22 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash from '@lucide/svelte/icons/trash-2';
+	import { guardUnsaved } from '#lib/unsaved.ts';
 	import { monthLabel, type CheckIn } from '#lib/domain.ts';
 
 	/** The general note of a check-in, editable in place. */
 	let { checkIn, back }: { checkIn: CheckIn; back: string } = $props();
 
 	let editing = $state(false);
+	let dirty = $state(false);
+	function stop() {
+		editing = false;
+		dirty = false;
+	}
+	guardUnsaved(() => dirty, stop);
 	const completed = $derived(
 		new Date(checkIn.completedAt).toLocaleDateString('de-CH', { day: 'numeric', month: 'long', year: 'numeric' })
 	);
@@ -29,10 +37,14 @@
 			method="post"
 			action="/check-in?/updateNote"
 			class="mt-2"
+			oninput={() => (dirty = true)}
 			use:enhance={() =>
 				async ({ result, update }) => {
-					await update({ reset: false });
-					editing = false;
+					if (result.type !== 'failure') dirty = false;
+					// The action belongs to /check-in; update() would go there after saving
+					if (result.type === 'success') await invalidateAll();
+					else await update({ reset: false });
+					if (result.type !== 'failure') stop();
 					if (result.type === 'success') notify('Gespeichert');
 				}}
 		>
@@ -50,7 +62,7 @@
 			></textarea>
 			<div class="fa mt-3">
 				<button class="btn btn-primary">Speichern</button>
-				<button type="button" class="btn" onclick={() => (editing = false)}>Abbrechen</button>
+				<button type="button" class="btn" onclick={stop}>Abbrechen</button>
 				<button
 					formaction="/check-in?/delete"
 					class="btn btn-danger"

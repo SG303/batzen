@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { guardUnsaved } from '#lib/unsaved.ts';
+	import { confirmDiscard, guardUnsaved } from '#lib/unsaved.ts';
 	import { enhance } from '$app/forms';
 	import Plus from '@lucide/svelte/icons/plus';
 	import {
@@ -167,7 +167,12 @@
 					{/each}
 				</ul>
 			{/if}
-			<form method="post" action="?/createScenario" use:enhance class="sec">
+			<form method="post" action="?/createScenario" use:enhance={({ cancel }) => {
+				// Beside an open goal: ask before the scenario is created, not after
+				if (!sheetDirty) return;
+				if (confirmDiscard()) sheetDirty = false;
+				else cancel();
+			}} class="sec">
 				<label class="label" for="scenario-new">Neues Szenario</label>
 				<div class="flex flex-wrap gap-2">
 					<input id="scenario-new" name="name" placeholder="z. B. 80 % Pensum" class="field max-w-72 flex-1 basis-52" autocomplete="off" required />

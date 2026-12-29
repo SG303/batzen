@@ -2,7 +2,8 @@
 	import { notify } from '#lib/messages.svelte.ts';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { guardUnsaved } from '#lib/unsaved.ts';
+	import { here } from '#lib/action.ts';
+	import { confirmDiscard, guardUnsaved } from '#lib/unsaved.ts';
 	import { enhance } from '$app/forms';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -66,6 +67,13 @@
 		() => sheetDirty,
 		() => (sheetDirty = false)
 	);
+
+	/** For buttons beside an open change that lead away from it: asks before anything is written */
+	function mayLeave(cancel: () => void) {
+		if (!sheetDirty) return;
+		if (confirmDiscard()) sheetDirty = false;
+		else cancel();
+	}
 
 	/** What a change does, in words: "80 % des heutigen Betrags", "fällt weg", "neu, 3’995.– jährlich" */
 	function describe(e: ScenarioEffect): string {
@@ -178,7 +186,14 @@
 							</span>
 							<span class="a num {e.active ? '' : 'soft'}">{chfDelta(forPeriod(onFree(e)))}</span>
 						</svelte:element>
-						<form method="post" action="?/deleteChange" use:enhance={() => async ({ update }) => update({ reset: false })}>
+						<form method="post" action={change === 'neu' ? here('deleteChange') : '?/deleteChange'} use:enhance={({ cancel }) => {
+							// A new change stays open. An open one closes, because the changes after it move up
+							if (change !== 'neu' && editIndex !== i) mayLeave(cancel);
+							return async ({ update }) => {
+								if (change !== 'neu') sheetDirty = false;
+								await update({ reset: false });
+							};
+						}}>
 							<input type="hidden" name="index" value={i} />
 							<button class="ib hover:text-critical" aria-label="Änderung an {e.name ?? 'gelöschtem Eintrag'} entfernen"><Trash size={16} strokeWidth={1.75} /></button>
 						</form>
@@ -187,14 +202,18 @@
 			</ul>
 			<div class="fa sec">
 				<a href="{base}?aenderung=neu" class="btn {change === null && !renameOpen ? 'btn-primary' : ''}" data-sveltekit-reset="false"><Plus size={18} strokeWidth={1.75} />Änderung hinzufügen</a>
-				<form method="post" action="?/copyScenario" use:enhance>
+				<form method="post" action="?/copyScenario" use:enhance={({ cancel }) => mayLeave(cancel)}>
 					<button class="btn"><Copy size={16} strokeWidth={1.75} />Kopieren</button>
 				</form>
 				<form
 					method="post"
 					action="?/deleteScenario"
 					class="ml-auto"
-					use:enhance
+					use:enhance={() =>
+						async ({ result, update }) => {
+							if (result.type === 'redirect') sheetDirty = false;
+							await update();
+						}}
 				>
 					<button class="btn btn-danger"><Trash size={16} strokeWidth={1.75} />Szenario löschen</button>
 				</form>
@@ -221,12 +240,14 @@
 				method="post"
 				action="?/saveScenario"
 				class="fm"
+				oninput={() => (sheetDirty = true)}
 				use:enhance={() => async ({ result, update }) => {
 					if (result.type === 'failure') {
 						renameError = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
 						return;
 					}
 					renameError = '';
+					sheetDirty = false;
 					await update({ reset: false });
 					notify('Gespeichert');
 					close();
@@ -243,7 +264,7 @@
 				{#if renameError}<p class="err" role="alert">{renameError}</p>{/if}
 				<div class="fa bar">
 					<button class="btn btn-primary">Speichern</button>
-					<button type="button" class="btn" onclick={close}>Abbrechen</button>
+					<button type="button" class="btn" onclick={done}>Abbrechen</button>
 				</div>
 			</form>
 		</Detail>

@@ -95,7 +95,8 @@
 		action="/planen?/deleteGoal"
 		id="delete-entry"
 		use:enhance={() =>
-			async ({ update }) => {
+			async ({ result, update }) => {
+				if (result.type === 'success') dirty = false;
 				await update();
 				onclose();
 			}}

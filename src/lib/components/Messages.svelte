@@ -84,11 +84,13 @@
 		{#if offer}<span class="block" id="undo-label">{offer.label}</span>{/if}
 	</div>
 	{#if offer}
-		<button type="button" class="btn" aria-describedby="undo-label" bind:this={button} onclick={() => takeBack(offer.token)}>
-			<Undo size={16} strokeWidth={1.75} />Rückgängig
-		</button>
-		<button type="button" class="ib" aria-label="Meldung schliessen" onclick={() => { drop(offer.token); leave(); }}>
-			<X size={18} strokeWidth={1.75} />
-		</button>
+		<div class="ml-auto flex items-center gap-1">
+			<button type="button" class="btn" aria-describedby="undo-label" bind:this={button} onclick={() => takeBack(offer.token)}>
+				<Undo size={16} strokeWidth={1.75} />Rückgängig
+			</button>
+			<button type="button" class="ib" aria-label="Meldung schliessen" onclick={() => { drop(offer.token); leave(); }}>
+				<X size={18} strokeWidth={1.75} />
+			</button>
+		</div>
 	{/if}
 </div>

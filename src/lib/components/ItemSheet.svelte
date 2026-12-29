@@ -50,9 +50,19 @@
 	// Unsaved changes: any typed or selected field, or a different kind than saved.
 	let touched = $state(false);
 	let savedKind = $state<ItemKind>(untrack(() => item?.kind ?? 'fixed'));
+	const changed = $derived(touched || (!!item && kind !== savedKind));
+	/** An unfinished amount in the history */
+	let amountDirty = $state(false);
 	$effect(() => {
-		dirty = touched || (!!item && kind !== savedKind);
+		dirty = changed || amountDirty;
 	});
+	/** Nothing to lose any more; also right away, not only with the next effect */
+	function clean() {
+		touched = false;
+		savedKind = kind;
+		amountDirty = false;
+		dirty = false;
+	}
 
 	const submit =
 		(closeAfter: boolean): SubmitFunction =>
@@ -63,8 +73,7 @@
 				return;
 			}
 			error = '';
-			touched = false;
-			savedKind = kind;
+			clean();
 			await update({ reset: false });
 			notify(item ? 'Gespeichert' : 'Posten erfasst');
 			if (closeAfter) onclose();
@@ -147,7 +156,7 @@
 
 	{#if !busy}
 		<div class="fa bar">
-			<button class="btn btn-primary" disabled={!!item && !dirty}>{item ? 'Speichern' : 'Posten erfassen'}</button>
+			<button class="btn btn-primary" disabled={!!item && !changed}>{item ? 'Speichern' : 'Posten erfassen'}</button>
 			{#if item}
 				<button class="btn btn-danger" form="delete-entry"><Trash size={16} strokeWidth={1.75} />Löschen</button>
 			{:else}
@@ -158,14 +167,15 @@
 </form>
 
 {#if item}
-	<VersionEditor variant="item" ownerId={item.id} versions={item.versions} bind:busy />
+	<VersionEditor variant="item" ownerId={item.id} versions={item.versions} bind:busy bind:dirty={amountDirty} />
 
 	<form
 		method="post"
 		action="?/deleteItem"
 		id="delete-entry"
 		use:enhance={() =>
-			async ({ update }) => {
+			async ({ result, update }) => {
+				if (result.type === 'success') clean();
 				await update();
 				onclose();
 			}}

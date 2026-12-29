@@ -4,6 +4,7 @@
 	import Head from '#lib/components/Head.svelte';
 	import PrivacyToggle from '#lib/components/PrivacyToggle.svelte';
 	import { enhance } from '$app/forms';
+	import { guardUnsaved } from '#lib/unsaved.ts';
 	import { onDestroy, tick } from 'svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import {
@@ -250,6 +251,12 @@
 		chrome.focus = step !== 'start';
 	});
 	onDestroy(() => (chrome.focus = false));
+
+	let left = false;
+	guardUnsaved(
+		() => step !== 'start' && !left && Object.keys(decisions).length > 0,
+		() => (left = true)
+	);
 </script>
 
 <svelte:head><title>Check-in · Batzen</title></svelte:head>
@@ -425,7 +432,7 @@
 				<div class="gh"><h2>Einzahlungen und Markt</h2><span class="c">seit {monthLabel(paidIn[0].e.prompt!.since, true)}</span></div>
 				<PerformanceList rows={performance} />
 			{/if}
-			<form method="post" action="?/apply" use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'redirect') notify('Check-in abgeschlossen'); }} class="fm border-t border-rule">
+			<form method="post" action="?/apply" use:enhance={() => async ({ result, update }) => { left = result.type === 'redirect'; await update(); if (left) notify('Check-in abgeschlossen'); }} class="fm border-t border-rule">
 				<input type="hidden" name="asOf" value={asOf} />
 				<input type="hidden" name="changes" value={payload} />
 				<input type="hidden" name="contributions" value={contributionsPayload} />

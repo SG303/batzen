@@ -728,9 +728,6 @@
 		overflow-wrap: anywhere;
 		font-weight: 500;
 	}
-	.msgs .ib {
-		margin-left: auto;
-	}
 	/* Focused rows scroll out from under the bars at the bottom */
 	@media (max-width: 899px) {
 		html {
