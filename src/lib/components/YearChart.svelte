@@ -10,7 +10,7 @@
 
 	let width = $state(640);
 	const height = 300;
-	const pad = { top: 16, right: 8, bottom: 32, left: 48 };
+	const pad = { top: 16, right: 8, bottom: 32, left: 56 };
 
 	const plotW = $derived(Math.max(width - pad.left - pad.right, 10));
 	const plotH = height - pad.top - pad.bottom;
@@ -63,10 +63,10 @@
 </script>
 
 <div class="relative" bind:clientWidth={width}>
-	<svg {width} {height} role="img" aria-label="Ausgaben pro Kategorie und Einkommen pro Jahr. Die Werte stehen auch in der Tabelle darunter.">
+	<svg {width} {height} role="group" aria-label="Ausgaben pro Kategorie und Einkommen pro Jahr. Die Werte stehen auch in der Tabelle darunter.">
 		{#each ticks.values as t (t)}
 			{@const ty = pad.top + plotH - (t / ticks.top) * plotH}
-			<line x1={pad.left} x2={width - pad.right} y1={ty} y2={ty} stroke={t === 0 ? 'var(--rule-strong)' : 'var(--rule)'} stroke-width="1" />
+			<line x1={pad.left} x2={width - pad.right} y1={ty} y2={ty} stroke={t === 0 ? 'var(--line-strong)' : 'var(--line)'} stroke-width="1" />
 			<text x={pad.left - 10} y={ty} dy="0.32em" text-anchor="end" class="num fill-ink-3 text-[11px]">
 				{t >= 100000 && !privacy.on ? `${chf(t / 1000)}k` : chf(t)}
 			</text>
@@ -76,9 +76,9 @@
 			{#each col.segs as seg (seg.key)}
 				{@const h = Math.max(seg.y0 - seg.y1 - 2, 1)}
 				{#if seg.top}
-					<path d={topRounded(x(col.i), seg.y1, barW, h)} fill={seg.color} class="seg" />
+					<path d={topRounded(x(col.i), seg.y1, barW, h)} fill={seg.color} class="part" />
 				{:else}
-					<rect x={x(col.i)} y={seg.y1} width={barW} height={h} fill={seg.color} class="seg" />
+					<rect x={x(col.i)} y={seg.y1} width={barW} height={h} fill={seg.color} class="part" />
 				{/if}
 				<rect
 					x={x(col.i) - 6}
@@ -119,8 +119,8 @@
 
 	{#if tip}
 		<div
-			class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-xl border border-rule bg-surface px-3.5 py-2.5 whitespace-nowrap shadow-[0_8px_24px_-12px_rgb(0_0_0/0.35)]"
-			style="left: clamp(80px, {tip.x}px, calc(100% - 80px)); top: {tip.y - 10}px"
+			class="tip -translate-x-1/2 -translate-y-full whitespace-nowrap"
+			style="left: clamp(120px, {tip.x}px, calc(100% - 120px)); top: {tip.y - 10}px"
 			role="tooltip"
 		>
 			<div class="text-[1rem] font-semibold">CHF {chf(forPeriod(tip.value))} <span class="font-normal text-ink-2 text-[0.8125rem]">{periodSuffix()}</span></div>
@@ -133,10 +133,10 @@
 </div>
 
 <style>
-	.seg {
+	.part {
 		transition: opacity 120ms;
 	}
-	svg:has(rect[role='button']:hover) .seg {
+	svg:has(rect[role='button']:hover) .part {
 		opacity: 0.85;
 	}
 	rect[role='button'] {

@@ -3,6 +3,8 @@
 	import { catColor } from '#lib/categories.ts';
 	import { chf, chfDelta, decimal } from '#lib/money.ts';
 	import { forPeriod, prefs } from '#lib/prefs.svelte.ts';
+	import Head from '#lib/components/Head.svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import YearChart from '#lib/components/YearChart.svelte';
 	import type { PageProps } from './$types';
@@ -49,113 +51,108 @@
 
 <svelte:head><title>Verlauf · Batzen</title></svelte:head>
 
-<div class="pt-10 sm:pt-14">
-	<h1 class="text-[2rem] font-medium tracking-[-0.025em] sm:text-[2.5rem]">Verlauf</h1>
-	<p class="mt-1 max-w-[52ch] text-[0.9375rem] text-ink-2">
-		Wie sich Einkommen und Ausgaben über die Jahre entwickeln. Jedes Jahr zeigt den Durchschnitt,
-		Änderungen unter dem Jahr sind anteilig eingerechnet.
-	</p>
-</div>
-
+<Head title="Verlauf" />
 {#if withData.length === 0}
-	<p class="mt-12 text-ink-2">Noch keine Zahlen erfasst.</p>
+	<div class="spl"><div class="mainp"><div class="empty">
+		<p class="read soft">Noch keine Zahlen erfasst. Sobald du Posten und Einkommen hast, siehst du hier, wie sie sich über die Jahre entwickeln.</p>
+		<a href="/posten?neu=1" class="btn btn-primary">Ersten Posten erfassen</a>
+	</div></div></div>
 {:else}
-	<div class="mt-10 flex flex-wrap items-center justify-between gap-4">
-		<ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-[0.8125rem] text-ink-2" aria-label="Legende">
-			{#each usedCategories as c (c.id)}
-				<li class="flex items-center gap-1.5"><span class="swatch" style="background: {catColor(c.color)}"></span>{c.name}</li>
-			{/each}
-			<li class="flex items-center gap-1.5"><span class="h-[2px] w-3.5 rounded-full bg-ink"></span>Einkommen</li>
-		</ul>
+	<div class="tb">
+		<p class="meta min-w-0 flex-1">Durchschnitt je Jahr, dein Anteil</p>
 		<Segmented
-			size="sm"
 			label="Zeitraum"
 			options={[
-				{ value: 'month', label: 'pro Monat' },
-				{ value: 'year', label: 'pro Jahr' }
+				{ value: 'month', label: 'Monat' },
+				{ value: 'year', label: 'Jahr' }
 			]}
 			bind:value={prefs.period}
 		/>
 	</div>
 
-	<div class="mt-6">
-		<YearChart years={withData} />
-	</div>
-
-	{#if creep.length > 1}
-		{@const last = creep[creep.length - 1]}
-		<section class="mt-16 max-w-[60ch]" aria-labelledby="creep">
-			<h2 id="creep" class="text-[1.375rem] font-medium tracking-[-0.015em]">Lifestyle-Check</h2>
-			<p class="mt-2 text-[1.0625rem] leading-relaxed text-ink-2">
-				Seit {creep[0].year} ist dein Einkommen um {decimal(last.income - 100)} % gewachsen,
-				deine Ausgaben um {decimal(last.spending - 100)} %.
-				{#if last.spending > last.income + 2}
-					Die Ausgaben wachsen schneller. Ein Teil jeder Lohnerhöhung verschwindet so wieder.
-				{:else if last.spending < last.income - 2}
-					Du hältst die Ausgaben unter dem Einkommenswachstum. Das schafft Spielraum.
-				{:else}
-					Beides wächst etwa im gleichen Takt.
-				{/if}
-			</p>
-		</section>
-	{/if}
-
-	<section class="mt-16" aria-labelledby="reviews">
-		<h2 id="reviews" class="text-[1.375rem] font-medium tracking-[-0.015em]">Jahresrückblick</h2>
-		<p class="mt-1 mb-4 max-w-[56ch] text-[0.9375rem] text-ink-2">
-			Ein Jahr auf einer Seite: Einkommen, Ausgaben, Sparquote, Vermögen und die grössten Veränderungen. Zum Drucken oder als PDF.
-		</p>
-		<ul class="flex flex-wrap gap-2">
-			{#each [...withData].reverse() as s (s.year)}
-				<li><a href="/verlauf/{s.year}" class="btn btn-quiet h-9! px-4! text-[0.875rem]">{s.year}</a></li>
-			{/each}
-		</ul>
-	</section>
-
-	<section class="mt-16" aria-labelledby="table">
-		<h2 id="table" class="mb-5 text-[1.375rem] font-medium tracking-[-0.015em]">Zahlen pro Jahr</h2>
-		<div class="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-			<table class="num w-full text-[0.8125rem] sm:min-w-[34rem] sm:text-[0.9375rem]">
-				<thead>
-					<tr class="border-b border-rule text-[0.8125rem] text-ink-3">
-						<th class="py-2.5 pr-2 text-left font-normal sm:pr-4">CHF {prefs.period === 'year' ? 'pro Jahr' : 'pro Monat'}</th>
-						{#each withData as s (s.year)}<th class="px-1 py-2.5 text-right font-normal sm:px-2">{s.year}</th>{/each}
-					</tr>
-				</thead>
-				<tbody>
-					{#each rows as r (r.label)}
-						<tr class="border-b border-rule">
-							<th scope="row" class="py-3 pr-2 text-left sm:pr-4 {r.strong ? 'font-medium' : 'font-normal text-ink-2'}">{r.label}</th>
-							{#each withData as s, i (s.year)}
-								<td class="px-1 py-3 text-right whitespace-nowrap sm:px-2 {r.strong ? 'font-medium' : ''}">
-									{chf(forPeriod(r.get(s)))}
-									{#if i > 0}
-										<span class="block text-[0.6875rem] font-normal text-ink-3 sm:text-[0.75rem]">{chfDelta(forPeriod(r.get(s) - r.get(withData[i - 1])))}</span>
-									{/if}
-								</td>
-							{/each}
-						</tr>
-					{/each}
-					{#each rates as r (r.label)}
-						<tr class="border-b border-rule">
-							<th scope="row" class="py-3 pr-2 text-left font-normal sm:pr-4 {r.strong ? 'text-ink-2' : 'pl-2 text-[0.75rem] text-ink-3 sm:pl-4 sm:text-[0.875rem]'}">{r.label}</th>
-							{#each withData as s (s.year)}
-								{@const v = r.get(s)}
-								<td class="px-1 py-3 text-right whitespace-nowrap sm:px-2 {r.strong ? '' : 'text-[0.8125rem] text-ink-2 sm:text-[0.875rem]'}">{v === undefined ? '–' : `${decimal(v)} %`}</td>
-							{/each}
-						</tr>
-					{/each}
-					<tr><td colspan={withData.length + 1} class="pt-8 pb-2 text-[0.8125rem] text-ink-3">Nach Kategorie, dein Anteil</td></tr>
+	<div class="spl">
+		<div class="mainp">
+			<section class="sec border-t border-rule md:border-t-0" aria-label="Diagramm">
+				<YearChart years={withData} />
+				<ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 meta" aria-label="Legende">
+					<li class="flex items-center gap-1.5"><span class="h-[2px] w-3.5 bg-ink"></span>Einkommen</li>
 					{#each usedCategories as c (c.id)}
-						<tr class="border-b border-rule">
-							<th scope="row" class="py-3 pr-4 text-left font-normal">
-								<span class="flex items-center gap-2 sm:gap-2.5"><span class="swatch" style="background: {catColor(c.color)}"></span>{c.name}</span>
-							</th>
-							{#each withData as s (s.year)}<td class="px-1 py-3 text-right whitespace-nowrap sm:px-2">{chf(forPeriod(catValue(s, c.id)))}</td>{/each}
-						</tr>
+						<li class="flex items-center gap-1.5"><span class="swatch" style="background: {catColor(c.color)}"></span>{c.name}</li>
 					{/each}
-				</tbody>
-			</table>
+				</ul>
+			</section>
+
+			<section aria-labelledby="table">
+				<div class="gh"><h2 id="table">Zahlen pro Jahr</h2><span class="c">CHF {prefs.period === 'year' ? 'pro Jahr' : 'pro Monat'}</span></div>
+				<table class="tbl dense num">
+					<thead><tr><th><span class="sr-only">Zeile</span></th>{#each withData as s (s.year)}<th>{s.year}</th>{/each}</tr></thead>
+					<tbody>
+						{#each rows as r (r.label)}
+							<tr class={r.strong ? 'strong' : ''}>
+								<th scope="row">{r.label}</th>
+								{#each withData as s, i (s.year)}
+									<td>
+										{chf(forPeriod(r.get(s)))}
+										{#if i > 0}<span class="soft block text-[0.6875rem] font-normal">{chfDelta(forPeriod(r.get(s) - r.get(withData[i - 1])))}</span>{/if}
+									</td>
+								{/each}
+							</tr>
+						{/each}
+						{#each rates as r (r.label)}
+							<tr class={r.strong ? 'strong' : 'soft'}>
+								<th scope="row">{r.label}</th>
+								{#each withData as s (s.year)}
+									{@const v = r.get(s)}
+									<td>{v === undefined ? '–' : `${decimal(v)} %`}</td>
+								{/each}
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+				<div class="gh"><h3>Nach Kategorie</h3><span class="c">dein Anteil</span></div>
+				<table class="tbl dense num" aria-label="Nach Kategorie, dein Anteil">
+					<thead class="sr-only"><tr><th>Kategorie</th>{#each withData as s (s.year)}<th>{s.year}</th>{/each}</tr></thead>
+					<tbody>
+						{#each usedCategories as c (c.id)}
+							<tr>
+								<th scope="row"><span class="mr-2 swatch" style="background: {catColor(c.color)}"></span>{c.name}</th>
+								{#each withData as s (s.year)}<td>{chf(forPeriod(catValue(s, c.id)))}</td>{/each}
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</section>
 		</div>
-	</section>
+
+		<div class="pane">
+			{#if creep.length > 1}
+				{@const last = creep[creep.length - 1]}
+				<section aria-labelledby="creep">
+					<div class="gh"><h2 id="creep">Lifestyle-Check</h2><span class="c">seit {creep[0].year}</span></div>
+					<dl class="kv pb-0!">
+						<div><dt>Einkommen</dt><dd>{last.income >= 100 ? '+' : '−'}{decimal(Math.abs(last.income - 100))} %</dd></div>
+						<div><dt>Ausgaben</dt><dd>{last.spending >= 100 ? '+' : '−'}{decimal(Math.abs(last.spending - 100))} %</dd></div>
+					</dl>
+					<p class="read soft px-(--gutter) pt-1 pb-4">
+						{#if last.spending > last.income + 2}
+							Die Ausgaben wachsen schneller. Ein Teil jeder Lohnerhöhung verschwindet so wieder.
+						{:else if last.spending < last.income - 2}
+							Du hältst die Ausgaben unter dem Einkommenswachstum. Das schafft Spielraum.
+						{:else}
+							Beides wächst etwa im gleichen Takt.
+						{/if}
+					</p>
+				</section>
+			{/if}
+			<section aria-labelledby="reviews">
+				<div class="gh"><h2 id="reviews">Jahresrückblick</h2></div>
+				<p class="meta border-b border-rule px-(--gutter) py-3">Ein Jahr auf einer Seite, zum Drucken oder als PDF.</p>
+				<ul>
+					{#each [...withData].reverse() as s (s.year)}
+						<li><a href="/verlauf/{s.year}" class="row"><span class="n">{s.year}</span><ChevronRight size={16} class="soft a" /></a></li>
+					{/each}
+				</ul>
+			</section>
+		</div>
+	</div>
 {/if}

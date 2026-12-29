@@ -7,7 +7,7 @@
 	import { intervalLabel, type CategorySummary } from '#lib/domain.ts';
 	import { catColor } from '#lib/categories.ts';
 	import { chf, chfExact, percent } from '#lib/money.ts';
-	import { forPeriod } from '#lib/prefs.svelte.ts';
+	import { forPeriod, prefs } from '#lib/prefs.svelte.ts';
 
 	let { categories, income }: { categories: CategorySummary[]; income: number } = $props();
 
@@ -43,10 +43,11 @@
 
 {#snippet head(key: SortKey, label: string, align: string)}
 	{@const active = sort?.key === key}
-	<span class={align} aria-sort={active ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+	<span class={align}>
 		<button
 			type="button"
-			class="inline-flex items-center gap-1 transition-colors hover:text-ink {active ? 'text-ink' : ''}"
+			class="inline-flex min-h-11 md:min-h-6 items-center gap-1 hover:text-ink {active ? 'text-ink' : ''}"
+			aria-label="Nach {key === 'name' ? 'Name' : 'Betrag'} sortieren{active ? (sort?.dir === 'asc' ? ', aufsteigend' : ', absteigend') : ''}"
 			onclick={() => sortBy(key)}
 		>
 			{label}
@@ -55,63 +56,55 @@
 			{:else if active}
 				<ArrowDown size={13} />
 			{:else}
-				<ArrowUpDown size={13} class="opacity-60" />
+				<ArrowUpDown size={13}  />
 			{/if}
 		</button>
 	</span>
 {/snippet}
 
-<div class="border-t border-rule">
-	<div class="grid grid-cols-[1fr_auto_4.5rem] gap-4 py-2.5 text-[0.8125rem] text-ink-3 sm:grid-cols-[1fr_auto_6rem]">
+<div>
+	<div class="cr head">
+		<span class="swatch opacity-0"></span>
 		{@render head('name', 'Kategorie', '')}
-		{@render head('amount', 'CHF', 'text-right')}
-		{@render head('amount', 'vom Lohn', 'text-right')}
+		{@render head('amount', prefs.period === 'year' ? 'CHF pro Jahr' : 'CHF pro Monat', 'text-right')}
+		<span class="text-right">Anteil</span>
 	</div>
 	{#each rows as c (c.category.id)}
 		{@const expanded = open === c.category.id}
-		<div class="border-t border-rule">
-			<button
-				type="button"
-				class="group grid w-full grid-cols-[1fr_auto_4.5rem] items-center gap-4 py-3.5 text-left sm:grid-cols-[1fr_auto_6rem]"
-				aria-expanded={expanded}
-				onclick={() => (open = expanded ? null : c.category.id)}
-			>
-				<span class="flex min-w-0 items-center gap-3">
-					<span class="swatch" style="background: {catColor(c.category.color)}"></span>
-					<span class="truncate font-medium">{c.category.name}</span>
-					<span class="text-[0.8125rem] text-ink-3">{c.items.length}</span>
-					<ChevronRight
-						size={15}
-						class="text-ink-3 transition-transform group-hover:text-ink-2 {expanded ? 'rotate-90' : ''}"
-					/>
-				</span>
-				<span class="num text-right">{chf(forPeriod(c.monthly.mine))}</span>
-				<span class="num text-right text-ink-2">{percent(c.monthly.mine, income)}</span>
-			</button>
+		<button type="button" class="cr" aria-expanded={expanded} onclick={() => (open = expanded ? null : c.category.id)}>
+			<span class="swatch" style="background: {catColor(c.category.color)}"></span>
+			<span class="flex min-w-0 items-center gap-2">
+				<span class="min-w-0 font-medium [overflow-wrap:anywhere]">{c.category.name}</span>
+				<span class="soft">{c.items.length}</span>
+				<ChevronRight size={15} class="soft flex-none transition-transform {expanded ? 'rotate-90' : ''}" />
+			</span>
+			<span class="num text-right">{chf(forPeriod(c.monthly.mine))}</span>
+			<span class="num soft text-right">{percent(c.monthly.mine, income)}</span>
+		</button>
 
-			{#if expanded}
-				<ul class="mb-3 ml-[1.375rem] border-l border-rule pl-4" transition:slide={{ duration: 180 }}>
-					{#each sorted(c.items, (x) => x.item.name, (x) => x.monthly.mine) as s (s.item.id)}
-						{@const shared = s.current && s.current.share < 100}
-						<li class="grid grid-cols-[1fr_auto_4.5rem] items-baseline gap-4 py-2 text-[0.9375rem] sm:grid-cols-[1fr_auto_6rem]">
-							<span class="min-w-0">
-								<span class="block truncate">{s.item.name}</span>
-								<span class="block text-[0.8125rem] text-ink-3">
-									{#if s.current}
-										{s.item.kind === 'variable' ? 'ca. ' : ''}{chfExact(s.current.amount)} {intervalLabel(s.current.interval)}{shared
-											? `, dein Anteil ${s.current.share} %`
-											: ''}
-									{:else}
-										nicht mehr aktiv
-									{/if}
-								</span>
+		{#if expanded}
+			<ul transition:slide={{ duration: 180 }}>
+				{#each sorted(c.items, (x) => x.item.name, (x) => x.monthly.mine) as s (s.item.id)}
+					{@const shared = s.current && s.current.share < 100}
+					<li class="cr">
+						<span class="swatch opacity-0"></span>
+						<span class="min-w-0">
+							<span class="block [overflow-wrap:anywhere]">{s.item.name}</span>
+							<span class="meta block">
+								{#if s.current}
+									{s.item.kind === 'variable' ? 'ca. ' : ''}{chfExact(s.current.amount)} {intervalLabel(s.current.interval)}{shared
+										? `, dein Anteil ${s.current.share} %`
+										: ''}
+								{:else}
+									nicht mehr aktiv
+								{/if}
 							</span>
-							<span class="num text-right">{chf(forPeriod(s.monthly.mine))}</span>
-							<span class="num text-right text-[0.8125rem] text-ink-3">{percent(s.monthly.mine, income)}</span>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</div>
+						</span>
+						<span class="num text-right">{chf(forPeriod(s.monthly.mine))}</span>
+						<span class="num soft text-right">{percent(s.monthly.mine, income)}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	{/each}
 </div>

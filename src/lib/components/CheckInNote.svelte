@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Pencil from '@lucide/svelte/icons/pencil';
-	import type { CheckIn } from '#lib/domain.ts';
+	import Trash from '@lucide/svelte/icons/trash-2';
+	import { monthLabel, type CheckIn } from '#lib/domain.ts';
 
 	/** The general note of a check-in, editable in place. */
 	let { checkIn, back }: { checkIn: CheckIn; back: string } = $props();
@@ -12,17 +13,12 @@
 	);
 </script>
 
-<div class="rounded-2xl bg-sunken px-5 py-4">
-	<div class="flex items-baseline justify-between gap-4">
-		<h2 class="text-[0.875rem] text-ink-2">Notiz, erfasst am {completed}</h2>
+<section class="sec border-b border-rule" aria-labelledby="note-title">
+	<div class="flex items-center justify-between gap-4">
+		<h2 id="note-title" class="font-semibold">Stand beim Check-in {monthLabel(checkIn.asOf)}</h2>
 		{#if !editing}
-			<button
-				type="button"
-				class="-my-1 grid size-8 flex-none place-items-center rounded-full text-ink-3 hover:bg-surface hover:text-ink"
-				aria-label="Notiz bearbeiten"
-				onclick={() => (editing = true)}
-			>
-				<Pencil size={15} />
+			<button type="button" class="ib -my-2 -mr-2" aria-label="Notiz bearbeiten" onclick={() => (editing = true)}>
+				<Pencil size={16} strokeWidth={1.75} />
 			</button>
 		{/if}
 	</div>
@@ -39,34 +35,33 @@
 				}}
 		>
 			<input type="hidden" name="id" value={checkIn.id} />
+			<input type="hidden" name="back" value={back} />
+			<label class="label" for="check-in-note">Notiz</label>
 			<textarea
+				id="check-in-note"
 				name="note"
 				rows="3"
 				maxlength="2000"
-				class="field h-auto! py-2.5 leading-relaxed"
+				class="field"
 				placeholder="Zum Beispiel: Franchise Krankenkasse auf 300 gesenkt."
 				value={checkIn.note ?? ''}
 			></textarea>
-			<div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+			<div class="fa mt-3">
+				<button class="btn btn-primary">Speichern</button>
+				<button type="button" class="btn" onclick={() => (editing = false)}>Abbrechen</button>
 				<button
 					formaction="/check-in?/delete"
-					class="btn btn-danger -ml-3"
+					class="btn btn-danger"
 					onclick={(e) => {
 						if (!confirm('Check-in mit Snapshot und Notiz löschen? Die erfassten Beträge bleiben erhalten.')) e.preventDefault();
 					}}
 				>
-					Check-in löschen
+					<Trash size={16} strokeWidth={1.75} />Check-in löschen
 				</button>
-				<input type="hidden" name="back" value={back} />
-				<div class="flex gap-2">
-					<button type="button" class="btn btn-ghost" onclick={() => (editing = false)}>Abbrechen</button>
-					<button class="btn btn-primary">Speichern</button>
-				</div>
 			</div>
 		</form>
 	{:else}
-		<p class="mt-1 max-w-[65ch] whitespace-pre-line {checkIn.note ? '' : 'text-ink-3'}">
-			{checkIn.note ?? 'Keine Notiz.'}
-		</p>
+		<p class="read mt-1 whitespace-pre-line {checkIn.note ? '' : 'soft'}">{checkIn.note ?? 'Keine Notiz.'}</p>
+		<p class="meta mt-1">Erfasst am {completed}</p>
 	{/if}
-</div>
+</section>

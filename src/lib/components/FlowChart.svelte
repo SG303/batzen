@@ -26,10 +26,10 @@
 	const NODE_W = 10;
 	const GAP = 14;
 	/** Room for the labels right of the last column */
-	const labelSpace = $derived(narrow ? 128 : 220);
+	const labelSpace = $derived(narrow ? 166 : 250);
 	const x = $derived([0, (width - labelSpace - NODE_W) / 2, width - labelSpace - NODE_W]);
 
-	const NEUTRAL = 'color-mix(in oklab, var(--ink) 58%, var(--paper))';
+	const NEUTRAL = 'color-mix(in oklab, var(--ink) 58%, var(--ground))';
 
 	const layout = $derived.by(() => {
 		const col0 = [
@@ -133,13 +133,13 @@
 	function label(n: Node): { name: string; amount: string | null } {
 		const amount = chf(forPeriod(n.value));
 		const room = n.col === 2 ? labelSpace - 14 : x[1] - x[0] - NODE_W - 16;
-		const amountW = amount.length * 7 + 5;
-		if (n.name.length * 6.6 + amountW <= room) return { name: n.name, amount };
+		const amountW = amount.length * (narrow ? 6.7 : 7.3) + 6;
+		if (n.name.length * (narrow ? 6.7 : 7.3) + amountW <= room) return { name: n.name, amount };
 		if (n.col === 2) {
-			const max = Math.max(4, Math.floor((room - amountW) / 6.6));
+			const max = Math.max(4, Math.floor((room - amountW) / (narrow ? 6.7 : 7.3)));
 			return { name: `${n.name.slice(0, max - 1)}…`, amount };
 		}
-		const max = Math.floor(room / 6.6);
+		const max = Math.floor(room / (narrow ? 6.7 : 7.3));
 		return { name: n.name.length > max ? `${n.name.slice(0, max - 1)}…` : n.name, amount: null };
 	}
 </script>
@@ -148,7 +148,7 @@
 	<svg
 		{width}
 		height={svgHeight}
-		role="img"
+		role="group"
 		aria-label="Fluss des Einkommens in Ausgaben, Sparen und was frei bleibt. Die Beträge stehen auch in der Liste."
 		onpointerleave={() => (active = null)}
 	>
@@ -189,7 +189,7 @@
 				x={x[n.col] + NODE_W + 6}
 				y={cy}
 				dy="0.35em"
-				class="label text-[12px]"
+				class="label {narrow ? 'text-[11px]' : 'text-[12px]'}"
 				class:dim={!lit(n)}
 				aria-hidden="true"
 			>
@@ -201,8 +201,8 @@
 
 	{#if tip}
 		<div
-			class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-xl border border-rule bg-surface px-3.5 py-2.5 whitespace-nowrap shadow-[0_8px_24px_-12px_rgb(0_0_0/0.35)]"
-			style="left: clamp(90px, {tip.x}px, calc(100% - 90px)); top: {Math.max(tip.y - 8, 0)}px"
+			class="tip -translate-x-1/2 -translate-y-full whitespace-nowrap"
+			style="left: clamp(130px, {tip.x}px, calc(100% - 130px)); top: {Math.max(tip.y - 8, 0)}px"
 			role="tooltip"
 		>
 			<div class="text-[0.8125rem] text-ink-2">{tip.title}</div>
@@ -231,7 +231,7 @@
 	/* Labels sit on top of the bands; a halo in the page colour keeps them readable */
 	.label {
 		paint-order: stroke;
-		stroke: var(--paper);
+		stroke: var(--ground);
 		stroke-width: 3px;
 		stroke-linejoin: round;
 	}
