@@ -6,12 +6,15 @@
 	import X from '@lucide/svelte/icons/x';
 	import { chrome } from '#lib/chrome.svelte.ts';
 	import { messages, notify } from '#lib/messages.svelte.ts';
+	import { messageText, useTexts, type Message } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/**
 	 * Messages above the tab bar: "Gespeichert" for a few seconds, and after a deletion the offer to
 	 * take it back. That one has no time limit; it stays until it is used, closed or the page changes.
 	 */
-	let { undo }: { undo: { token: string; label: string } | null } = $props();
+	let { undo }: { undo: { token: string; label: Message } | null } = $props();
 
 	const SHOWN_FOR = 5000;
 
@@ -70,10 +73,10 @@
 		await tick();
 		notify(
 			{
-				restored: 'Wiederhergestellt',
-				conflict: 'Nicht wiederhergestellt: Dazu hat sich inzwischen etwas geändert.',
-				gone: 'Nicht wiederhergestellt: Das geht nur kurz nach dem Löschen.'
-			}[result] ?? 'Nicht wiederhergestellt. Versuche es mit einer Sicherung.'
+				restored: t.undo.restored,
+				conflict: t.undo.conflict,
+				gone: t.undo.gone
+			}[result] ?? t.undo.failed
 		);
 	}
 </script>
@@ -81,14 +84,14 @@
 <div class="msgs print:hidden">
 	<div role="status">
 		{#if messages.text}<span class="block">{messages.text}</span>{/if}
-		{#if offer}<span class="block" id="undo-label">{offer.label}</span>{/if}
+		{#if offer}<span class="block" id="undo-label">{messageText(t, offer.label)}</span>{/if}
 	</div>
 	{#if offer}
 		<div class="ml-auto flex items-center gap-1">
 			<button type="button" class="btn" aria-describedby="undo-label" bind:this={button} onclick={() => takeBack(offer.token)}>
-				<Undo size={16} strokeWidth={1.75} />Rückgängig
+				<Undo size={16} strokeWidth={1.75} />{t.undo.button}
 			</button>
-			<button type="button" class="ib" aria-label="Meldung schliessen" onclick={() => { drop(offer.token); leave(); }}>
+			<button type="button" class="ib" aria-label={t.undo.close} onclick={() => { drop(offer.token); leave(); }}>
 				<X size={18} strokeWidth={1.75} />
 			</button>
 		</div>

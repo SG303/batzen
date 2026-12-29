@@ -5,11 +5,8 @@
 	import { tick, type Snippet } from 'svelte';
 	import {
 		currentMonth,
-		dueLabel,
 		incomeMonthly,
 		versionMonthly,
-		intervalLabel,
-		monthLabel,
 		versionAt,
 		type AssetVersion,
 		type IncomeVersion,
@@ -19,6 +16,9 @@
 	import AmountFields from './AmountFields.svelte';
 	import MonthField from './MonthField.svelte';
 	import Topic from './Topic.svelte';
+	import { failureText, useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/**
 	 * The amount history of a cost, income or asset balance. Every row applies from its month
@@ -61,10 +61,7 @@
 	const saveAction = $derived(variant === 'income' ? here('saveIncomeVersion') : here('saveVersion'));
 	const deleteAction = $derived(variant === 'income' ? here('deleteIncomeVersion') : here('deleteVersion'));
 	const ownerField = $derived({ item: 'itemId', income: 'sourceId', asset: 'assetId' }[variant]);
-	const endWord = $derived({ item: 'Kündigen', income: 'Beenden', asset: 'Auflösen' }[variant]);
-	const endedWord = $derived({ item: 'gekündigt', income: 'beendet', asset: 'aufgelöst' }[variant]);
-	const ended = $derived({ item: 'Gekündigt', income: 'Beendet', asset: 'Aufgelöst' }[variant]);
-	const endFrom = $derived({ item: 'Gekündigt ab', income: 'Beendet ab', asset: 'Aufgelöst ab' }[variant]);
+	const endWord = $derived(t.version.end[variant]);
 
 	function open(next: Mode | null) {
 		mode = next;
@@ -81,23 +78,23 @@
 	}
 
 	function describe(v: ItemVersion | IncomeVersion | AssetVersion): string {
-		if (v.ended) return endedWord;
+		if (v.ended) return t.version.ended[variant];
 		if ('balance' in v) return chfExact(v.balance);
-		let text = `${chfExact(v.amount)} ${intervalLabel(v.interval)}`;
-		const due = 'dueMonth' in v ? dueLabel(v) : null;
+		let text = `${chfExact(v.amount)} ${t.interval[v.interval]}`;
+		const due = 'dueMonth' in v ? t.due(v) : null;
 		if (due) text += `, ${due}`;
-		if ('share' in v && v.share < 100) text += `, dein Anteil ${v.share} %`;
-		if ('thirteenth' in v && v.thirteenth) text += ', 13 Mal';
+		if ('share' in v && v.share < 100) text += `, ${t.common.myShare(v.share)}`;
+		if ('thirteenth' in v && v.thirteenth) text += `, ${t.common.thirteenTimes}`;
 		return text;
 	}
 
 	const save: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
-				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+				error = failureText(t, result.data);
 				return;
 			}
-			const message = mode?.kind === 'end' ? ended : 'Gespeichert';
+			const message = mode?.kind === 'end' ? t.version.endedMessage[variant] : t.common.saved;
 			open(null);
 			await update({ reset: false });
 			notify(message);
@@ -130,7 +127,7 @@
 				<input type="hidden" name="ended" value="1" />
 			{/if}
 
-			<MonthField name="from" id="version-from" label={mode.kind === 'end' ? endFrom : 'Gilt ab'} bind:value={from} />
+			<MonthField name="from" id="version-from" label={mode.kind === 'end' ? t.version.endFrom[variant] : t.version.validFrom} bind:value={from} />
 
 			{#if mode.kind === 'new' || (mode.kind === 'edit' && !mode.version.ended)}
 				{@const base = mode.kind === 'edit' ? mode.version : (active ?? sorted[0])}
@@ -154,10 +151,10 @@
 			{#if error}<p class="err" role="alert">{error}</p>{/if}
 
 			<div class="fa bar">
-				<button class="btn btn-primary">{mode.kind === 'end' ? endWord : 'Speichern'}</button>
-				<button type="button" class="textbtn" onclick={() => open(null)}>Abbrechen</button>
+				<button class="btn btn-primary">{mode.kind === 'end' ? endWord : t.common.save}</button>
+				<button type="button" class="textbtn" onclick={() => open(null)}>{t.common.cancel}</button>
 				{#if mode.kind === 'edit' && versions.length > 1}
-					<button class="textbtn del ml-auto" form="delete-version">Eintrag löschen</button>
+					<button class="textbtn del ml-auto" form="delete-version">{t.version.remove}</button>
 				{/if}
 			</div>
 		</form>
@@ -170,29 +167,29 @@
 		{#if figure !== null && active}
 			<p class="mid">{figure}</p>
 			<p class="soft mt-1">
-				{variant === 'asset' ? `Saldo von ${monthLabel(active.from)}` : 'share' in active && active.share < 100 ? 'für dich im Monat' : 'im Monat'}
+				{variant === 'asset' ? t.version.balanceOf(active.from) : 'share' in active && active.share < 100 ? t.version.mineMonthly : t.period.month}
 			</p>
 			{#if variant !== 'asset'}<p class="mt-3">{describe(active)}</p>{/if}
 			{#if 'note' in active && active.note}<p class="soft mt-1 whitespace-pre-line">{active.note}</p>{/if}
 		{:else}
-			<p class="soft">Heute gilt {variant === 'asset' ? 'kein Saldo' : 'kein Betrag'}.</p>
+			<p class="soft">{variant === 'asset' ? t.version.noBalance : t.version.noAmount}</p>
 		{/if}
-		<button type="button" class="btn mt-4" onclick={() => open({ kind: 'new' })}>{variant === 'asset' ? 'Neuer Saldo' : 'Neuer Betrag'}</button>
+		<button type="button" class="btn mt-4" onclick={() => open({ kind: 'new' })}>{variant === 'asset' ? t.version.newBalance : t.version.newAmount}</button>
 	{/if}
 </section>
 
 <div class="mt-6">
 	{@render children?.()}
-	<Topic level={3} title="Verlauf" answer={versions.length === 1 ? '1 Eintrag' : `${versions.length} Einträge`}>
+	<Topic level={3} title={t.version.history} answer={t.version.entries(versions.length)}>
 		{#each sorted as v (v.id)}
-			<button type="button" class="line" aria-label="Eintrag ab {monthLabel(v.from)} bearbeiten" onclick={() => open({ kind: 'edit', version: v })}>
+			<button type="button" class="line" aria-label={t.version.edit(v.from)} onclick={() => open({ kind: 'edit', version: v })}>
 				<span class="k">
-					ab {monthLabel(v.from)}<small>{describe(v)}</small>
+					{t.version.from(v.from)}<small>{describe(v)}</small>
 					{#if 'note' in v && v.note}<small class="whitespace-pre-line">{v.note}</small>{/if}
 				</span>
 			</button>
 		{/each}
-		<p class="meta mt-2">Jeder Eintrag gilt ab seinem Monat bis zum nächsten. Ältere kannst du nachtragen.</p>
+		<p class="meta mt-2">{t.version.hint}</p>
 	</Topic>
 </div>
 

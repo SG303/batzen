@@ -8,6 +8,9 @@
 	import MonthField from './MonthField.svelte';
 	import Topic from './Topic.svelte';
 	import VersionEditor from './VersionEditor.svelte';
+	import { failureText, useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	let {
 		source,
@@ -21,8 +24,8 @@
 	// New sources follow the type's default until the checkbox is touched.
 	let countedTouched = $state(untrack(() => !!source));
 	$effect(() => {
-		const t = type;
-		if (!untrack(() => countedTouched)) counted = countedByDefault(t);
+		const chosen = type;
+		if (!untrack(() => countedTouched)) counted = countedByDefault(chosen);
 	});
 	let error = $state('');
 	/** An amount is being entered in the history; then that form has the main button */
@@ -44,13 +47,13 @@
 		() =>
 		async ({ result, update }) => {
 			if (result.type === 'failure') {
-				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+				error = failureText(t, result.data);
 				return;
 			}
 			error = '';
 			clean();
 			await update({ reset: false });
-			notify(source ? 'Gespeichert' : 'Einkommen erfasst');
+			notify(source ? t.common.saved : t.income.created);
 			if (closeAfter) onclose();
 		};
 </script>
@@ -66,14 +69,14 @@
 	{#if source}<input type="hidden" name="id" value={source.id} />{/if}
 
 	<div>
-		<label class="label" for="income-name">Name</label>
-		<input id="income-name" name="name" class="field" value={source?.name ?? ''} required autocomplete="off" placeholder="z. B. Lohn" />
+		<label class="label" for="income-name">{t.common.name}</label>
+		<input id="income-name" name="name" class="field" value={source?.name ?? ''} required autocomplete="off" placeholder={t.income.namePlaceholder} />
 	</div>
 
 	<div>
-		<label class="label" for="income-type">Art</label>
+		<label class="label" for="income-type">{t.common.kind}</label>
 		<select id="income-type" name="type" class="field" bind:value={type}>
-			{#each INCOME_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+			{#each INCOME_TYPES as { value } (value)}<option {value}>{t.incomeType[value]}</option>{/each}
 		</select>
 	</div>
 
@@ -85,12 +88,12 @@
 				bind:checked={counted}
 				onchange={() => (countedTouched = true)}
 			/>
-			Ins Budget einrechnen
+			{t.income.counted}
 		</label>
 		<p class="hint">
 			{counted
-				? 'Zählt zum Einkommen, von dem deine Ausgaben abgehen.'
-				: 'Wird separat gezeigt, zum Beispiel ein Bonus, der nicht fest eingeplant ist.'}
+				? t.income.countedHint
+				: t.income.notCountedHint}
 		</p>
 	</div>
 
@@ -98,15 +101,15 @@
 		<div>
 			<AmountFields variant="income" idPrefix="new-income" thirteenth />
 		</div>
-		<MonthField name="from" id="income-from" label="Seit wann" bind:value={from} />
+		<MonthField name="from" id="income-from" label={t.income.since} bind:value={from} />
 	{/if}
 
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
 	{#if !busy && (!source || touched)}
 		<div class="fa bar">
-			<button class="btn btn-primary">{source ? 'Speichern' : 'Einkommen erfassen'}</button>
-			{#if !source}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
+			<button class="btn btn-primary">{source ? t.common.save : t.income.create}</button>
+			{#if !source}<button type="button" class="textbtn" onclick={onclose}>{t.common.cancel}</button>{/if}
 		</div>
 	{/if}
 </form>
@@ -124,13 +127,13 @@
 			}}
 	>
 		<input type="hidden" name="id" value={source?.id} />
-		<button class="textbtn del">Einkommen löschen</button>
+		<button class="textbtn del">{t.income.remove}</button>
 	</form>
 {/snippet}
 
 {#if source}
 	<VersionEditor variant="income" ownerId={source.id} versions={source.versions} footer={remove} bind:busy bind:dirty={amountDirty}>
-		<Topic level={3} title="Angaben" answer={[INCOME_TYPES.find((t) => t.value === source.type)?.label, source.counted ? '' : 'nicht im Budget'].filter(Boolean).join(', ')}>{@render details()}</Topic>
+		<Topic level={3} title={t.common.details} answer={[t.incomeType[source.type], source.counted ? '' : t.common.notInBudget].filter(Boolean).join(', ')}>{@render details()}</Topic>
 	</VersionEditor>
 {:else}
 	{@render details()}

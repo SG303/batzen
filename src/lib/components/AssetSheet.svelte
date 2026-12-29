@@ -19,6 +19,9 @@
 	import MonthField from './MonthField.svelte';
 	import Topic from './Topic.svelte';
 	import VersionEditor from './VersionEditor.svelte';
+	import { failureText, useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/** Create an asset (asset = null) or edit an existing one. */
 	let {
@@ -51,13 +54,13 @@
 		() =>
 		async ({ result, update }) => {
 			if (result.type === 'failure') {
-				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+				error = failureText(t, result.data);
 				return;
 			}
 			error = '';
 			clean();
 			await update({ reset: false });
-			notify(asset ? 'Gespeichert' : 'Anlage erfasst');
+			notify(asset ? t.common.saved : t.asset.created);
 			if (closeAfter) onclose();
 		};
 
@@ -73,10 +76,10 @@
 
 	const typeHint = $derived(
 		assetTypeInfo(type).tied
-			? 'Gebunden: zählt zum Vermögen, ist aber nicht frei verfügbar.'
+			? t.asset.tiedHint
 			: type === 'account'
-				? 'Zählt für den Notgroschen.'
-				: 'Frei verfügbar, zählt aber nicht zum Notgroschen.'
+				? t.asset.cashHint
+				: t.asset.freeHint
 	);
 </script>
 
@@ -91,20 +94,20 @@
 	{#if asset}<input type="hidden" name="id" value={asset.id} />{/if}
 
 	<div>
-		<label class="label" for="asset-name">Name</label>
-		<input id="asset-name" name="name" class="field" value={asset?.name ?? ''} required autocomplete="off" placeholder="z. B. Sparkonto" />
+		<label class="label" for="asset-name">{t.common.name}</label>
+		<input id="asset-name" name="name" class="field" value={asset?.name ?? ''} required autocomplete="off" placeholder={t.asset.namePlaceholder} />
 	</div>
 
 	<div>
-		<label class="label" for="asset-type">Art</label>
+		<label class="label" for="asset-type">{t.common.kind}</label>
 		<select id="asset-type" name="type" class="field" bind:value={type}>
-			{#each ASSET_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+			{#each ASSET_TYPES as { value } (value)}<option {value}>{t.assetType[value]}</option>{/each}
 		</select>
 		<p class="hint">{typeHint}</p>
 	</div>
 
 	<div>
-		<label class="label" for="asset-provider">Wo liegt das Geld?</label>
+		<label class="label" for="asset-provider">{t.asset.provider}</label>
 		<input
 			id="asset-provider"
 			name="provider"
@@ -112,7 +115,7 @@
 			list="asset-providers"
 			value={asset?.provider ?? ''}
 			autocomplete="off"
-			placeholder="z. B. Kantonalbank, VIAC, Swissquote"
+			placeholder={t.asset.providerPlaceholder}
 		/>
 		<datalist id="asset-providers">
 			{#each providers as p (p)}<option value={p}></option>{/each}
@@ -120,23 +123,23 @@
 	</div>
 
 	<div>
-		<label class="label" for="asset-note">Notiz zu den Positionen</label>
-		<input id="asset-note" name="note" class="field" value={asset?.note ?? ''} maxlength="500" autocomplete="off" placeholder="z. B. Global ETF, Gold ETF" />
+		<label class="label" for="asset-note">{t.asset.note}</label>
+		<input id="asset-note" name="note" class="field" value={asset?.note ?? ''} maxlength="500" autocomplete="off" placeholder={t.asset.notePlaceholder} />
 	</div>
 
 	{#if !asset}
 		<div>
 			<AmountFields variant="asset" idPrefix="new-asset" />
 		</div>
-		<MonthField name="from" id="asset-from" label="Saldo per" bind:value={from} />
+		<MonthField name="from" id="asset-from" label={t.asset.balanceAt} bind:value={from} />
 	{/if}
 
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
 	{#if !busy && (!asset || touched)}
 		<div class="fa bar">
-			<button class="btn btn-primary">{asset ? 'Speichern' : 'Anlage erfassen'}</button>
-			{#if !asset}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
+			<button class="btn btn-primary">{asset ? t.common.save : t.asset.create}</button>
+			{#if !asset}<button type="button" class="textbtn" onclick={onclose}>{t.common.cancel}</button>{/if}
 		</div>
 	{/if}
 </form>
@@ -154,7 +157,7 @@
 			}}
 	>
 		<input type="hidden" name="id" value={asset?.id} />
-		<button class="textbtn del">Anlage löschen</button>
+		<button class="textbtn del">{t.asset.remove}</button>
 	</form>
 {/snippet}
 
@@ -162,18 +165,14 @@
 	<VersionEditor variant="asset" ownerId={asset.id} versions={asset.versions} footer={remove} bind:busy bind:dirty={amountDirty}>
 	{#if feeds.length}
 		<p class="meta pb-6">
-			Gespeist von
-			{#each feeds as f, i (f.item.id)}{i > 0 ? (i === feeds.length - 1 ? ' und ' : ', ') : ''}{f.item.name}
-				({f.monthly > 0 ? `${chf(f.monthly)} Franken im Monat` : 'zurzeit nichts'}){/each}.
-			Beim Check-in bestätigst du, wie viel wirklich eingezahlt wurde.
+			{t.asset.feeds(feeds.map((f) => ({ name: f.item.name, monthly: f.monthly > 0 ? chf(f.monthly) : null })))}
 		</p>
 	{:else if asset.type !== 'account' && asset.type !== 'pension'}
 		<p class="meta pb-6">
-			Zahlst du regelmässig ein? Wähle beim Sparposten unter <a href="/posten" class="link">Posten</a> diese
-			Anlage aus. Dann zeigt der Check-in, wie viel der Markt dazu beigetragen hat.
+			{t.asset.linkBefore} <a href="/posten" class="link">{t.common.itemsLink}</a> {t.asset.linkAfter}
 		</p>
 	{/if}
-		<Topic level={3} title="Angaben" answer={[assetTypeInfo(asset.type).label, asset.provider].filter(Boolean).join(', ')}>{@render details()}</Topic>
+		<Topic level={3} title={t.common.details} answer={[t.assetType[asset.type], asset.provider].filter(Boolean).join(', ')}>{@render details()}</Topic>
 	</VersionEditor>
 {:else}
 	{@render details()}

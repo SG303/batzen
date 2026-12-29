@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq, gte, sql } from 'drizzle-orm';
+import type { Message } from '#lib/i18n/index.ts';
 import { db, schema } from './db';
 
 /**
@@ -26,8 +27,8 @@ type Row = { id: number } & Record<string, unknown>;
 
 interface Deletion {
 	token: string;
-	/** What was deleted, e.g. "«Miete» gelöscht" */
-	label: string;
+	/** What was deleted */
+	label: Message;
 	removed: { table: Name; row: Row }[];
 	/** Rows that stayed but lost something, such as a link: the changed columns before and after */
 	changed: { table: Name; id: number; before: Partial<Row>; after: Partial<Row> }[];
@@ -44,7 +45,7 @@ const read = (name: Name) =>
 	new Map((db.select().from(TABLES[name]).all() as Row[]).map((row) => [row.id, row]));
 
 /** Runs a deletion and remembers how to take it back. Nothing is remembered if it changed nothing. */
-export function undoable<T>(sessionId: string, label: string, run: () => T): T {
+export function undoable<T>(sessionId: string, label: Message, run: () => T): T {
 	const before = names.map(read);
 	const result = run();
 	const removed: Deletion['removed'] = [];
@@ -79,7 +80,7 @@ export function undoable<T>(sessionId: string, label: string, run: () => T): T {
 }
 
 /** The deletion this session can still take back, for the message in the layout */
-export function pendingUndo(sessionId: string): { token: string; label: string } | null {
+export function pendingUndo(sessionId: string): { token: string; label: Message } | null {
 	const deletion = deletions.get(sessionId);
 	return deletion ? { token: deletion.token, label: deletion.label } : null;
 }

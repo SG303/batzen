@@ -9,7 +9,6 @@ import {
 	emergencyMonths,
 	incomeMonthly,
 	lastVersionUpTo,
-	monthLabel,
 	monthsOfYear,
 	snapshotData,
 	stateAt,
@@ -29,7 +28,6 @@ import {
 	monthsAfter,
 	plannedContributions,
 	withContributions,
-	dueLabel,
 	dueMonthsOfYear,
 	normalizeDueMonth,
 	reservePlan,
@@ -41,7 +39,6 @@ import {
 	goalStatuses,
 	monthsBetween,
 	checkInReminder,
-	monthsAgoLabel,
 	budgetFlow,
 	savingsRate,
 	scenarioData,
@@ -97,12 +94,6 @@ describe('months', () => {
 	it('formats the current month with a leading zero', () => {
 		expect(currentMonth(new Date(2026, 2, 31))).toBe('2026-03');
 		expect(currentMonth(new Date(2026, 11, 1))).toBe('2026-12');
-	});
-
-	it('labels months in German, optionally short', () => {
-		expect(monthLabel('2026-03')).toBe('März 2026');
-		expect(monthLabel('2026-03', true)).toBe('Mär 2026');
-		expect(monthLabel('2025-12')).toBe('Dezember 2025');
 	});
 
 	it('lists the twelve months of a year', () => {
@@ -505,7 +496,7 @@ describe('summarizeAssets', () => {
 			{ provider: 'VIAC', total: 3_000_000 },
 			{ provider: 'Kantonalbank', total: 2_500_000 },
 			{ provider: 'Swissquote', total: 1_500_000 },
-			{ provider: 'Ohne Anbieter', total: 100_000 }
+			{ provider: null, total: 100_000 }
 		]);
 	});
 
@@ -751,12 +742,6 @@ describe('due months', () => {
 		expect(dueMonthsOfYear({ interval: 'quarterly', dueMonth: 11 })).toEqual([2, 5, 8, 11]);
 		expect(dueMonthsOfYear({ interval: 'yearly', dueMonth: null })).toEqual([]);
 		expect(dueMonthsOfYear({ interval: 'monthly', dueMonth: 4 })).toEqual([]);
-	});
-
-	it('describes the due months', () => {
-		expect(dueLabel({ interval: 'yearly', dueMonth: 3 })).toBe('fällig im März');
-		expect(dueLabel({ interval: 'quarterly', dueMonth: 2 })).toBe('fällig im Feb, Mai, Aug, Nov');
-		expect(dueLabel({ interval: 'yearly', dueMonth: null })).toBeNull();
 	});
 });
 
@@ -1043,17 +1028,6 @@ describe('check-in reminder', () => {
 		const list = [checkIn(1, '2026-04'), checkIn(2, '2023-01')];
 		expect(checkInReminder(list, '2026-09', '2020-01')).toMatchObject({ monthsAgo: 5, due: false });
 		expect(checkInReminder(list, '2026-10', '2020-01')).toMatchObject({ last: { id: 1 }, monthsAgo: 6, due: true });
-	});
-
-	it('describes how long ago it was', () => {
-		expect([0, 1, 5, 23, 24, 37].map(monthsAgoLabel)).toEqual([
-			'diesen Monat',
-			'vor einem Monat',
-			'vor 5 Monaten',
-			'vor 23 Monaten',
-			'vor 2 Jahren',
-			'vor 3 Jahren'
-		]);
 	});
 });
 

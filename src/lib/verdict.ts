@@ -1,22 +1,22 @@
 import type { YearSummary } from './domain.ts';
+import type { Texts } from './i18n/index.ts';
 import { chf } from './money.ts';
 
 /** One honest sentence about how income and spending moved against each other, monthly amounts. */
-export function incomeVerdict(prev: YearSummary, s: YearSummary): string {
+export function incomeVerdict(t: Texts, prev: YearSummary, s: YearSummary): string {
 	const dIncome = s.income.counted - prev.income.counted;
 	const dSpend = s.spending - prev.spending;
-	const spendText =
-		Math.abs(dSpend) < 1000
-			? 'deine Ausgaben sind etwa gleich geblieben'
-			: `deine Ausgaben um ${chf(Math.abs(dSpend))} Franken ${dSpend > 0 ? 'gestiegen' : 'gesunken'}`;
+	const v = t.verdict;
+	const spending =
+		Math.abs(dSpend) < 1000 ? v.spendingSame : (dSpend > 0 ? v.spendingUp : v.spendingDown)(chf(Math.abs(dSpend)));
 	if (dIncome >= 1000) {
 		const ratio = dSpend / dIncome;
-		const head = `Dein Einkommen ist um ${chf(dIncome)} Franken im Monat gestiegen, ${spendText}.`;
-		if (ratio >= 1) return `${head} Die Ausgaben wachsen schneller als der Lohn.`;
-		if (ratio >= 0.75) return `${head} Fast die ganze Erhöhung fliesst in höhere Ausgaben.`;
-		if (ratio >= 0.25) return `${head} Rund ${Math.round(ratio * 100)} % der Erhöhung fliessen in höhere Ausgaben.`;
-		return `${head} Der grösste Teil der Erhöhung bleibt dir.`;
+		const head = v.incomeUp(chf(dIncome), spending);
+		if (ratio >= 1) return `${head} ${v.faster}`;
+		if (ratio >= 0.75) return `${head} ${v.almostAll}`;
+		if (ratio >= 0.25) return `${head} ${v.part(Math.round(ratio * 100))}`;
+		return `${head} ${v.mostStays}`;
 	}
-	if (dIncome <= -1000) return `Dein Einkommen ist um ${chf(-dIncome)} Franken im Monat gesunken, ${spendText}.`;
-	return `Dein Einkommen ist etwa gleich geblieben, ${spendText}.`;
+	if (dIncome <= -1000) return v.incomeDown(chf(-dIncome), spending);
+	return v.incomeSame(spending);
 }

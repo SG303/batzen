@@ -2,7 +2,10 @@
 	import type { BudgetFlow } from '#lib/domain.ts';
 	import { catColor } from '#lib/categories.ts';
 	import { chf, percent } from '#lib/money.ts';
-	import { forPeriod, periodSuffix } from '#lib/prefs.svelte.ts';
+	import { forPeriod, prefs } from '#lib/prefs.svelte.ts';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/**
 	 * Where the income goes, as a flow: incomes on the left, spending, saving and what is left in the
@@ -34,12 +37,12 @@
 	const layout = $derived.by(() => {
 		const col0 = [
 			...flow.sources.map((s) => ({ key: `in-${s.id}`, name: s.name, value: s.value, color: NEUTRAL })),
-			...(flow.deficit > 0 ? [{ key: 'deficit', name: 'Fehlbetrag', value: flow.deficit, color: 'var(--critical)' }] : [])
+			...(flow.deficit > 0 ? [{ key: 'deficit', name: t.flow.deficit, value: flow.deficit, color: 'var(--critical)' }] : [])
 		];
 		const col1 = [
-			{ key: 'spending', name: 'Ausgaben', value: flow.spending, color: NEUTRAL },
-			{ key: 'saving', name: 'Sparen', value: flow.saving, color: NEUTRAL },
-			{ key: 'free', name: 'Frei', value: flow.free, color: 'var(--accent)' }
+			{ key: 'spending', name: t.common.spending, value: flow.spending, color: NEUTRAL },
+			{ key: 'saving', name: t.common.saving, value: flow.saving, color: NEUTRAL },
+			{ key: 'free', name: t.common.free, value: flow.free, color: 'var(--accent)' }
 		].filter((n) => n.value > 0);
 		const col2 = [
 			...flow.categories.map((c) => ({ key: `cat-${c.category.id}`, name: c.category.name, value: c.value, color: catColor(c.category.color), parent: 'spending' })),
@@ -149,7 +152,7 @@
 		{width}
 		height={svgHeight}
 		role="group"
-		aria-label="Fluss des Einkommens in Ausgaben, Sparen und was frei bleibt. Die Beträge stehen auch in der Liste."
+		aria-label={t.flow.label}
 		onpointerleave={() => (active = null)}
 	>
 		{#each layout.links as l (l.key)}
@@ -175,7 +178,7 @@
 				class:dim={!lit(n)}
 				role="button"
 				tabindex="0"
-				aria-label="{n.name}: CHF {chf(forPeriod(n.value))} {periodSuffix()}, {percent(n.value, income)} des Einkommens"
+				aria-label="{n.name}: CHF {chf(forPeriod(n.value))} {t.period[prefs.period]}, {t.flow.ofIncome(percent(n.value, income))}"
 				onpointerenter={() => (active = { node: n })}
 				onfocus={() => (active = { node: n })}
 				onblur={() => (active = null)}
@@ -207,7 +210,7 @@
 		>
 			<div class="meta">{tip.title}</div>
 			<div class="font-semibold">CHF {chf(forPeriod(tip.value))}</div>
-			<div class="meta">{percent(tip.value, income)} des Einkommens</div>
+			<div class="meta">{t.flow.ofIncome(percent(tip.value, income))}</div>
 		</div>
 	{/if}
 </div>

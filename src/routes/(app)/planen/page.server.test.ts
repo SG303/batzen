@@ -11,7 +11,7 @@ function request(fields: Record<string, string>) {
 	return new Request('http://localhost/planen', { method: 'POST', body });
 }
 
-const locals = { user: { id: 1, username: 'admin', sessionId: 'session' } };
+const locals = { lang: 'de', user: { id: 1, username: 'admin', sessionId: 'session' } };
 
 function post(action: keyof typeof actions, fields: Record<string, string>) {
 	return (actions[action] as (e: { request: Request; locals: object }) => unknown)({ request: request(fields), locals });

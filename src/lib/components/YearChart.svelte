@@ -3,7 +3,10 @@
 	import { catColor } from '#lib/categories.ts';
 	import { privacy } from '#lib/privacy.svelte.ts';
 	import { chf } from '#lib/money.ts';
-	import { forPeriod, periodSuffix } from '#lib/prefs.svelte.ts';
+	import { forPeriod, prefs } from '#lib/prefs.svelte.ts';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/** Stacked columns per year (own share by category) with the income as a tick above. */
 	let { years }: { years: YearSummary[] } = $props();
@@ -63,7 +66,7 @@
 </script>
 
 <div class="relative" bind:clientWidth={width}>
-	<svg {width} {height} role="group" aria-label="Ausgaben pro Kategorie und Einkommen pro Jahr. Die Werte stehen auch in der Tabelle darunter.">
+	<svg {width} {height} role="group" aria-label={t.yearChart.label}>
 		{#each ticks.values as t (t)}
 			{@const ty = pad.top + plotH - (t / ticks.top) * plotH}
 			<line x1={pad.left} x2={width - pad.right} y1={ty} y2={ty} stroke={t === 0 ? 'var(--line-strong)' : 'var(--line)'} stroke-width="1" />
@@ -106,10 +109,10 @@
 					fill="transparent"
 					role="button"
 					tabindex="0"
-					aria-label="{col.s.year}, Einkommen: CHF {chf(forPeriod(col.s.income.counted))}"
-					onpointerenter={() => (tip = { x: x(col.i) + barW / 2, y: iy, title: `Einkommen ${col.s.year}`, value: col.s.income.counted })}
+					aria-label="{col.s.year}, {t.common.income}: CHF {chf(forPeriod(col.s.income.counted))}"
+					onpointerenter={() => (tip = { x: x(col.i) + barW / 2, y: iy, title: t.yearChart.income(col.s.year), value: col.s.income.counted })}
 					onpointerleave={() => (tip = null)}
-					onfocus={() => (tip = { x: x(col.i) + barW / 2, y: iy, title: `Einkommen ${col.s.year}`, value: col.s.income.counted })}
+					onfocus={() => (tip = { x: x(col.i) + barW / 2, y: iy, title: t.yearChart.income(col.s.year), value: col.s.income.counted })}
 					onblur={() => (tip = null)}
 				/>
 			{/if}
@@ -123,7 +126,7 @@
 			style="left: clamp(120px, {tip.x}px, calc(100% - 120px)); top: {tip.y - 10}px"
 			role="tooltip"
 		>
-			<div class="font-semibold">CHF {chf(forPeriod(tip.value))} <span class="font-normal meta">{periodSuffix()}</span></div>
+			<div class="font-semibold">CHF {chf(forPeriod(tip.value))} <span class="font-normal meta">{t.period[prefs.period]}</span></div>
 			<div class="flex items-center gap-2 meta">
 				<span class="h-[2px] w-3 rounded-full" style="background: {tip.color ?? 'var(--ink)'}"></span>
 				{tip.title}

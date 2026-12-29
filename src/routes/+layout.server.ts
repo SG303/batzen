@@ -1,3 +1,3 @@
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = ({ locals }) => ({ theme: locals.theme, privacy: locals.privacy });
+export const load: LayoutServerLoad = ({ locals }) => ({ lang: locals.lang, theme: locals.theme, privacy: locals.privacy });

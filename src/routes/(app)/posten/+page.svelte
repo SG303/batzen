@@ -7,10 +7,7 @@
 	import {
 		currentMonth,
 		INCOME_TYPES,
-		MONTH_NAMES,
 		incomeMonthly,
-		intervalLabel,
-		monthLabel,
 		stateAt,
 		versionMonthly,
 		type IncomeSource,
@@ -28,6 +25,9 @@
 	import ItemSheet from '#lib/components/ItemSheet.svelte';
 	import IncomeSheet from '#lib/components/IncomeSheet.svelte';
 	import type { PageProps } from './$types';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	let { data }: PageProps = $props();
 	const budget = $derived(data.data);
@@ -112,25 +112,25 @@
 		const v = r.version!;
 		const next = nextVersion(r.item.versions);
 		return [
-			v.interval === 'monthly' ? '' : `${intervalLabel(v.interval)}${v.interval === 'yearly' && v.dueMonth ? ` im ${MONTH_NAMES[v.dueMonth - 1]}` : ''}`,
-			next ? `ändert ab ${monthLabel(next.from)}` : ''
+			v.interval === 'monthly' ? '' : v.interval === 'yearly' && v.dueMonth ? t.items.dueIn(t.interval[v.interval], v.dueMonth) : t.interval[v.interval],
+			next ? t.items.changesFrom(next.from) : ''
 		]
 			.filter(Boolean)
 			.join(', ');
 	}
 </script>
 
-<svelte:head><title>Posten · Batzen</title></svelte:head>
+<svelte:head><title>{t.items.title} · Batzen</title></svelte:head>
 
 <div class="spl" class:open={!!sheet}>
 	<div class="mainp"><div class="page">
-		<Head title="Posten">
+		<Head title={t.items.title}>
 			<a href={newHref} class="btn {sheet ? '' : 'btn-primary'}" data-sveltekit-reset="false">
-				<Plus size={18} strokeWidth={1.75} />{tab === 'costs' ? 'Neuer Posten' : 'Einkommen'}
+				<Plus size={18} strokeWidth={1.75} />{tab === 'costs' ? t.items.new : t.items.addIncomeShort}
 			</a>
 		</Head>
 		<div class="mt-3">
-			<Segmented label="Ansicht" options={[{ value: 'costs', label: 'Ausgaben' }, { value: 'income', label: 'Einkommen' }]} bind:value={tab} />
+			<Segmented label={t.items.view} options={[{ value: 'costs', label: t.common.spending }, { value: 'income', label: t.common.income }]} bind:value={tab} />
 		</div>
 
 		{#if tab === 'costs'}
@@ -138,8 +138,8 @@
 				<p class="mid">{chf(forPeriod(total))}</p>
 				<div class="mt-1 flex flex-wrap items-baseline gap-x-6">
 					<PeriodSwitch />
-					<Menu label={prefs.share === 'mine' ? 'mein Anteil' : 'gesamt'}>
-						<Segmented low label="Anteil" options={[{ value: 'mine', label: 'Mein Anteil' }, { value: 'total', label: 'Gesamt' }]} bind:value={prefs.share} />
+					<Menu label={prefs.share === 'mine' ? t.items.mineShort : t.items.totalShort}>
+						<Segmented low label={t.items.share} options={[{ value: 'mine', label: t.items.mine }, { value: 'total', label: t.items.total }]} bind:value={prefs.share} />
 					</Menu>
 				</div>
 			</div>
@@ -165,7 +165,7 @@
 									</a>
 								</li>
 							{:else}
-								<li><a href="/posten?neu=1&kategorie={g.category.id}" class="line soft" data-sveltekit-reset="false"><span class="k">Noch keine Posten. <span class="link">Hinzufügen</span></span></a></li>
+								<li><a href="/posten?neu=1&kategorie={g.category.id}" class="line soft" data-sveltekit-reset="false"><span class="k">{t.items.none} <span class="link">{t.common.add}</span></span></a></li>
 							{/each}
 						</ul>
 					{/if}
@@ -173,13 +173,13 @@
 			{/each}
 
 			{#if inactive.length}
-				<div class="mt-4"><More label="Nicht mehr aktiv ({inactive.length})">
+				<div class="mt-4"><More label={t.items.inactive(inactive.length)}>
 					<ul>
 						{#each inactive as r (r.item.id)}
 							{@const upcoming = nextVersion(r.item.versions)}
 							<li>
 								<a href="/posten?posten={r.item.id}" class="line" class:on={sheet?.type === 'item' && sheet.id === r.item.id} data-sveltekit-reset="false">
-									<span class="k">{r.item.name}<small>{upcoming ? `startet ${monthLabel(upcoming.from)}` : r.last ? `seit ${monthLabel(r.last.from)}` : 'ohne Betrag'}</small></span>
+									<span class="k">{r.item.name}<small>{upcoming ? t.items.startsIn(upcoming.from) : r.last ? t.items.since(r.last.from) : t.items.noAmount}</small></span>
 								</a>
 							</li>
 						{/each}
@@ -191,17 +191,17 @@
 			{#each incomes as r (r.source.id)}
 				{@const on = sheet?.type === 'income' && sheet.id === r.source.id}
 				<a href="/posten?einkommen={r.source.id}" class="line" class:on aria-current={on ? 'true' : undefined} data-sveltekit-reset="false">
-					<span class="k">{r.source.name}<small>{chfExact(r.version!.amount)} {intervalLabel(r.version!.interval)}{r.version!.thirteenth ? ', 13 Mal im Jahr' : ''}{r.source.counted ? '' : ', nicht im Budget'}</small></span>
+					<span class="k">{r.source.name}<small>{chfExact(r.version!.amount)} {t.interval[r.version!.interval]}{r.version!.thirteenth ? `, ${t.common.thirteenTimesAYear}` : ''}{r.source.counted ? '' : `, ${t.common.notInBudget}`}</small></span>
 					<span class="v num">{chf(forPeriod(r.value))}</span>
 				</a>
 			{:else}
 				<div class="mt-10">
-					<p class="read soft mb-5">Noch kein Einkommen erfasst. Mit deinem Lohn zeigt die Übersicht, was frei bleibt.</p>
-					<a href={newHref} class="btn">Einkommen erfassen</a>
+					<p class="read soft mb-5">{t.items.noIncome}</p>
+					<a href={newHref} class="btn">{t.items.addIncome}</a>
 				</div>
 			{/each}
 			{#if inactiveIncome.length}
-				<div class="mt-8"><More label="Nicht mehr aktiv ({inactiveIncome.length})">
+				<div class="mt-8"><More label={t.items.inactive(inactiveIncome.length)}>
 					<ul>{#each inactiveIncome as r (r.source.id)}<li><a href="/posten?einkommen={r.source.id}" class="line" data-sveltekit-reset="false"><span class="k">{r.source.name}</span></a></li>{/each}</ul>
 				</More></div>
 			{/if}
@@ -211,7 +211,7 @@
 	{#if sheet}
 		{#key `${sheet.type}-${sheet.id}`}
 			<Detail
-				title={sheet.type === 'income' ? (editingIncome?.name ?? 'Neues Einkommen') : (editingItem?.name ?? 'Neuer Posten')}
+				title={sheet.type === 'income' ? (editingIncome?.name ?? t.items.newIncome) : (editingItem?.name ?? t.items.new)}
 				onclose={close}
 			>
 				{#if sheet.type === 'item'}

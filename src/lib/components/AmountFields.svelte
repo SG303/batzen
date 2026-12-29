@@ -1,7 +1,10 @@
 <script lang="ts">
-	import { dueMonthsOfYear, INTERVALS, ITEM_NOTE_MAX, MONTH_NAMES, perYear, type Interval } from '#lib/domain.ts';
+	import { dueMonthsOfYear, INTERVALS, ITEM_NOTE_MAX, perYear, type Interval } from '#lib/domain.ts';
 	import { chf, parseChf, toInput } from '#lib/money.ts';
 	import { untrack } from 'svelte';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/**
 	 * Amount, interval and either the own share and due month (costs) or the 13th salary (income).
@@ -51,8 +54,7 @@
 	const dueHint = $derived.by(() => {
 		const months = dueMonthsOfYear({ interval: intervalValue, dueMonth: dueValue ? Number(dueValue) : null });
 		if (months.length < 2) return null;
-		const names = months.map((m) => MONTH_NAMES[m - 1]);
-		return `Also im ${names.slice(0, -1).join(', ')} und ${names.at(-1)}.`;
+		return t.amount.dueSeveral(months);
 	});
 
 	const intervals = $derived(
@@ -71,7 +73,7 @@
 
 <div class={variant === 'asset' ? '' : 'two'}>
 	<div>
-		<label class="label" for="{idPrefix}-amount">{variant === 'asset' ? 'Saldo in CHF' : 'Betrag in CHF'}</label>
+		<label class="label" for="{idPrefix}-amount">{variant === 'asset' ? t.amount.balance : t.amount.amount}</label>
 		<input
 			id="{idPrefix}-amount"
 			name="amount"
@@ -85,9 +87,9 @@
 	</div>
 	{#if variant !== 'asset'}
 		<div>
-			<label class="label" for="{idPrefix}-interval">Wie oft</label>
+			<label class="label" for="{idPrefix}-interval">{t.amount.interval}</label>
 			<select id="{idPrefix}-interval" name="interval" class="field" bind:value={intervalValue}>
-				{#each intervals as i (i.value)}<option value={i.value}>{i.label}</option>{/each}
+				{#each intervals as i (i.value)}<option value={i.value}>{t.interval[i.value]}</option>{/each}
 			</select>
 		</div>
 	{/if}
@@ -95,13 +97,13 @@
 
 {#if variant === 'item' && dueMonths && intervalValue !== 'monthly'}
 	<div class="mt-4">
-		<label class="label" for="{idPrefix}-due">Fällig im</label>
+		<label class="label" for="{idPrefix}-due">{t.amount.due}</label>
 		<select id="{idPrefix}-due" name="dueMonth" class="field" bind:value={dueValue}>
-			<option value="">Keine Angabe</option>
-			{#each MONTH_NAMES as name, i (name)}<option value={String(i + 1)}>{name}</option>{/each}
+			<option value="">{t.amount.noDue}</option>
+			{#each t.months as name, i (name)}<option value={String(i + 1)}>{name}</option>{/each}
 		</select>
 		<p class="hint">
-			{dueValue ? (dueHint ?? 'Dann erscheint die Rechnung im Kalender in der Übersicht.') : 'Freiwillig. Mit dem Monat erscheint die Rechnung im Kalender in der Übersicht.'}
+			{dueValue ? (dueHint ?? t.amount.dueOnce) : t.amount.dueHint}
 		</p>
 	</div>
 {/if}
@@ -112,11 +114,11 @@
 	<div class="mt-4">
 		<label class="ck">
 			<input type="checkbox" bind:checked={shared} />
-			Geteilte Kosten
+			{t.amount.shared}
 		</label>
 		{#if shared}
 			<div class="mt-1">
-				<label class="label" for="{idPrefix}-share">Dein Anteil in %</label>
+				<label class="label" for="{idPrefix}-share">{t.amount.share}</label>
 				<input
 					id="{idPrefix}-share"
 					name="share"
@@ -138,28 +140,28 @@
 {:else if intervalValue === 'monthly'}
 	<label class="ck">
 		<input type="checkbox" name="thirteenth" bind:checked={thirteenthValue} />
-		Mit 13. Monatslohn
+		{t.amount.thirteenth}
 	</label>
 {/if}
 
 {#if variant === 'item' && notes}
 	<div class="mt-4">
-		<label class="label" for="{idPrefix}-note">Notiz</label>
+		<label class="label" for="{idPrefix}-note">{t.common.note}</label>
 		<textarea
 			id="{idPrefix}-note"
 			name="note"
 			class="field"
 			rows="2"
 			maxlength={ITEM_NOTE_MAX}
-			placeholder="Anbieter, Vertragsnummer, enthaltene Leistungen …"
+			placeholder={t.amount.notePlaceholder}
 			bind:value={noteText}
 		></textarea>
-		<p class="hint">Freiwillig. Gilt ab dem gewählten Monat, ein späterer Eintrag kann sie ersetzen.</p>
+		<p class="hint">{t.amount.noteHint}</p>
 	</div>
 {/if}
 
 {#if variant !== 'asset' && preview !== null}
 	<p class="hint mt-3!">
-		Entspricht {chf(preview)} Franken im Monat{variant === 'item' && shared ? ' für dich' : ''}.
+		{t.amount.preview(chf(preview), variant === 'item' && shared)}
 	</p>
 {/if}

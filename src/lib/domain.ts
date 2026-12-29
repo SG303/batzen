@@ -181,73 +181,48 @@ export interface BudgetData {
 	scenarios: Scenario[];
 }
 
-export const INTERVALS: { value: Interval; label: string; perYear: number }[] = [
-	{ value: 'monthly', label: 'monatlich', perYear: 12 },
-	{ value: 'quarterly', label: 'vierteljährlich', perYear: 4 },
-	{ value: 'semiannual', label: 'halbjährlich', perYear: 2 },
-	{ value: 'yearly', label: 'jährlich', perYear: 1 }
+export const INTERVALS: { value: Interval; perYear: number }[] = [
+	{ value: 'monthly', perYear: 12 },
+	{ value: 'quarterly', perYear: 4 },
+	{ value: 'semiannual', perYear: 2 },
+	{ value: 'yearly', perYear: 1 }
 ];
 
-export const KINDS: { value: ItemKind; label: string }[] = [
-	{ value: 'fixed', label: 'Fix' },
-	{ value: 'variable', label: 'Variabel' },
-	{ value: 'saving', label: 'Sparen' }
+export const KINDS: { value: ItemKind }[] = [
+	{ value: 'fixed' },
+	{ value: 'variable' },
+	{ value: 'saving' }
 ];
 
-export const INCOME_TYPES: { value: IncomeType; label: string; counted: boolean }[] = [
-	{ value: 'salary', label: 'Lohn', counted: true },
-	{ value: 'other', label: 'Weiteres Einkommen', counted: true },
-	{ value: 'bonus', label: 'Bonus', counted: false },
-	{ value: 'expenses', label: 'Spesen', counted: false }
+export const INCOME_TYPES: { value: IncomeType; counted: boolean }[] = [
+	{ value: 'salary', counted: true },
+	{ value: 'other', counted: true },
+	{ value: 'bonus', counted: false },
+	{ value: 'expenses', counted: false }
 ];
 
 /**
  * `tied`: locked until retirement (or a similar event), not available in an emergency.
  * `cash`: money on an account that counts towards the emergency fund.
  */
-export const ASSET_TYPES: { value: AssetType; label: string; tied: boolean; cash: boolean }[] = [
-	{ value: 'account', label: 'Konto / Sparkonto', tied: false, cash: true },
-	{ value: 'pillar3a', label: 'Säule 3a', tied: true, cash: false },
-	{ value: 'pension', label: 'Pensionskasse (2. Säule)', tied: true, cash: false },
-	{ value: 'securities', label: 'Wertschriftendepot', tied: false, cash: false },
-	{ value: 'crypto', label: 'Krypto', tied: false, cash: false },
-	{ value: 'other', label: 'Weiteres', tied: false, cash: false }
+export const ASSET_TYPES: { value: AssetType; tied: boolean; cash: boolean }[] = [
+	{ value: 'account', tied: false, cash: true },
+	{ value: 'pillar3a', tied: true, cash: false },
+	{ value: 'pension', tied: true, cash: false },
+	{ value: 'securities', tied: false, cash: false },
+	{ value: 'crypto', tied: false, cash: false },
+	{ value: 'other', tied: false, cash: false }
 ];
 
 /** Rough number of working days per year, used to express costs as working time. */
 export const WORKDAYS_PER_YEAR = 220;
 
-export const MONTH_NAMES = [
-	'Januar',
-	'Februar',
-	'März',
-	'April',
-	'Mai',
-	'Juni',
-	'Juli',
-	'August',
-	'September',
-	'Oktober',
-	'November',
-	'Dezember'
-];
-
 export function currentMonth(date = new Date()): Month {
 	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export function monthLabel(month: Month, short = false): string {
-	const [y, m] = month.split('-').map(Number);
-	const name = MONTH_NAMES[m - 1];
-	return `${short ? name.slice(0, 3) : name} ${y}`;
-}
-
 export function monthsOfYear(year: number): Month[] {
 	return Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
-}
-
-export function intervalLabel(interval: Interval | 'monthly' | 'yearly'): string {
-	return INTERVALS.find((i) => i.value === interval)?.label ?? interval;
 }
 
 /** The version in effect in a given month, or null if none (not started yet or ended). */
@@ -589,9 +564,6 @@ export function balanceAt(asset: Asset, month: Month): number {
 	return versionAt(asset.versions, month)?.balance ?? 0;
 }
 
-/** Name shown for assets without a provider in the split by provider. */
-export const NO_PROVIDER = 'Ohne Anbieter';
-
 export interface AssetSummary {
 	month: Month;
 	total: number;
@@ -602,7 +574,8 @@ export interface AssetSummary {
 	/** Money on accounts, the base of the emergency fund */
 	cash: number;
 	byType: { type: AssetType; total: number }[];
-	byProvider: { provider: string; total: number }[];
+	/** `provider` is null for assets without one */
+	byProvider: { provider: string | null; total: number }[];
 	/** Every asset with a balance in this month, largest first */
 	assets: { asset: Asset; balance: number }[];
 }
@@ -617,7 +590,7 @@ export function summarizeAssets(assets: Asset[], month: Month): AssetSummary {
 	let tied = 0;
 	let cash = 0;
 	const byType = new Map<AssetType, number>();
-	const byProvider = new Map<string, { provider: string; total: number }>();
+	const byProvider = new Map<string, { provider: string | null; total: number }>();
 	for (const { asset, balance } of rows) {
 		const info = assetTypeInfo(asset.type);
 		total += balance;
@@ -625,8 +598,8 @@ export function summarizeAssets(assets: Asset[], month: Month): AssetSummary {
 		if (info.cash) cash += balance;
 		byType.set(asset.type, (byType.get(asset.type) ?? 0) + balance);
 		// Providers are matched ignoring case and surrounding blanks; the first spelling is shown.
-		const name = asset.provider?.trim() || NO_PROVIDER;
-		const key = name.toLowerCase();
+		const name = asset.provider?.trim() || null;
+		const key = name?.toLowerCase() ?? '';
 		const entry = byProvider.get(key) ?? { provider: name, total: 0 };
 		entry.total += balance;
 		byProvider.set(key, entry);
@@ -854,14 +827,6 @@ export function dueMonthsOfYear(v: Pick<ItemVersion, 'interval' | 'dueMonth'>): 
 	return Array.from({ length: perYear(v.interval) }, (_, i) => first + i * gap);
 }
 
-/** "fällig im März" or "fällig im Feb, Mai, Aug, Nov"; null without a due month. */
-export function dueLabel(v: Pick<ItemVersion, 'interval' | 'dueMonth'>): string | null {
-	const months = dueMonthsOfYear(v);
-	if (!months.length) return null;
-	if (months.length === 1) return `fällig im ${MONTH_NAMES[months[0] - 1]}`;
-	return `fällig im ${months.map((m) => MONTH_NAMES[m - 1].slice(0, 3)).join(', ')}`;
-}
-
 /** Whether a version counts towards the reserve: not monthly, and the item is not switched off. */
 export function inReserve(item: Item, v: ItemVersion): boolean {
 	return item.reserve && v.interval !== 'monthly';
@@ -1030,14 +995,6 @@ export function checkInReminder(checkIns: CheckIn[], today: Month, since: Month 
 	}
 	const monthsAgo = monthsBetween(last.asOf, today);
 	return { last, monthsAgo, due: monthsAgo >= CHECK_IN_REMINDER_MONTHS };
-}
-
-/** "diesen Monat", "vor einem Monat", "vor 5 Monaten", "vor 2 Jahren" */
-export function monthsAgoLabel(months: number): string {
-	if (months <= 0) return 'diesen Monat';
-	if (months === 1) return 'vor einem Monat';
-	if (months < 24) return `vor ${months} Monaten`;
-	return `vor ${Math.floor(months / 12)} Jahren`;
 }
 
 // Saving rate

@@ -19,6 +19,9 @@
 	import { onMount } from 'svelte';
 	import { tick } from 'svelte';
 	import type { LayoutProps, Snapshot } from './$types';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	let { children, data }: LayoutProps = $props();
 
@@ -33,12 +36,12 @@
 	});
 
 	const nav = [
-		{ href: '/', label: 'Übersicht', icon: House },
-		{ href: '/posten', label: 'Posten', icon: List },
-		{ href: '/vermoegen', label: 'Vermögen', icon: Landmark },
-		{ href: '/verlauf', label: 'Verlauf', icon: ChartColumn },
-		{ href: '/planen', label: 'Planen', icon: Compass },
-		{ href: '/check-in', label: 'Check-in', icon: CircleCheck }
+		{ href: '/', label: t.nav.overview, icon: House },
+		{ href: '/posten', label: t.nav.items, icon: List },
+		{ href: '/vermoegen', label: t.nav.assets, icon: Landmark },
+		{ href: '/verlauf', label: t.nav.history, icon: ChartColumn },
+		{ href: '/planen', label: t.nav.planning, icon: Compass },
+		{ href: '/check-in', label: t.nav.checkIn, icon: CircleCheck }
 	];
 
 	/** A dot on "Check-in" once the last one is a while ago, on every page */
@@ -51,7 +54,7 @@
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 
 	/** Five entries on the phone; the fifth holds the rest */
-	const tabs = [nav[0], nav[1], nav[2], nav[5], { href: '/mehr', label: 'Mehr', icon: Ellipsis }];
+	const tabs = [nav[0], nav[1], nav[2], nav[5], { href: '/mehr', label: t.nav.more, icon: Ellipsis }];
 	const tabActive = (href: string) =>
 		href === '/mehr' ? ['/mehr', '/verlauf', '/planen', '/einstellungen'].some((h) => page.url.pathname.startsWith(h)) : isActive(href);
 
@@ -67,21 +70,21 @@
 	};
 </script>
 
-<a class="skip" href="#inhalt">Zum Inhalt springen</a>
+<a class="skip" href="#inhalt">{t.nav.skip}</a>
 <div class="app" class:bare={chrome.focus}>
 	{#if !chrome.focus}
 		<div class="side">
-			<a href="/" class="brand" aria-label="Batzen, zur Übersicht"><Logo />Batzen</a>
-			<nav class="contents" aria-label="Hauptnavigation">
+			<a href="/" class="brand" aria-label={t.nav.home}><Logo />Batzen</a>
+			<nav class="contents" aria-label={t.nav.label}>
 				{#each nav as item (item.href)}
 					{@const Icon = item.icon}
 					<a href={item.href} class="it" aria-current={isActive(item.href) ? 'page' : undefined}>
 						<Icon size={17} strokeWidth={1.75} />{item.label}
-						{#if due(item.href)}<span class="bd" aria-hidden="true"></span><span class="sr-only">, fällig</span>{/if}
+						{#if due(item.href)}<span class="bd" aria-hidden="true"></span><span class="sr-only">{t.nav.due}</span>{/if}
 					</a>
 				{/each}
 				<a href="/einstellungen" class="it mt-auto!" aria-current={isActive('/einstellungen') ? 'page' : undefined}>
-					<Settings size={17} strokeWidth={1.75} />Einstellungen
+					<Settings size={17} strokeWidth={1.75} />{t.nav.settings}
 				</a>
 			</nav>
 			<div class="foot"><span>v{VERSION}</span><ThemeToggle /></div>
@@ -96,12 +99,12 @@
 <Messages undo={data.undo} />
 
 {#if !chrome.focus}
-	<nav class="dock print:hidden" aria-label="Hauptnavigation">
+	<nav class="dock print:hidden" aria-label={t.nav.label}>
 		{#each tabs as item (item.href)}
 			{@const Icon = item.icon}
 			<a href={item.href} aria-current={tabActive(item.href) ? 'page' : undefined}>
 				<span class={due(item.href) ? 'dot' : ''}><Icon size={22} strokeWidth={1.75} /></span>
-				<span>{item.label}{#if due(item.href)}<span class="sr-only">, fällig</span>{/if}</span>
+				<span>{item.label}{#if due(item.href)}<span class="sr-only">{t.nav.due}</span>{/if}</span>
 			</a>
 		{/each}
 	</nav>

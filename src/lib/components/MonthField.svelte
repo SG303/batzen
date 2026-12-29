@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { MONTH_NAMES, type Month } from '#lib/domain.ts';
+	import { type Month } from '#lib/domain.ts';
+	import { useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/** Month picker built from two selects: works the same in every browser. */
 	let {
@@ -26,15 +29,15 @@
 		<select
 			{id}
 			class="field"
-			aria-label="Monat"
+			aria-label={t.monthField.month}
 			value={month}
 			onchange={(e) => set(year, Number(e.currentTarget.value))}
 		>
-			{#each MONTH_NAMES as m, i (m)}<option value={i + 1}>{m}</option>{/each}
+			{#each t.months as m, i (m)}<option value={i + 1}>{m}</option>{/each}
 		</select>
 		<select
 			class="field num"
-			aria-label="Jahr"
+			aria-label={t.monthField.year}
 			value={year}
 			onchange={(e) => set(Number(e.currentTarget.value), month)}
 		>

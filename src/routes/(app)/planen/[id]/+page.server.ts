@@ -1,5 +1,6 @@
 import { error, fail, redirect, type ActionFailure } from '@sveltejs/kit';
 import type { ScenarioChange } from '#lib/domain.ts';
+import { languages, type Message } from '#lib/i18n/index.ts';
 import * as repo from '#lib/server/repo.ts';
 import * as f from '#lib/server/forms.ts';
 import { undoable } from '#lib/server/undo.ts';
@@ -7,7 +8,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params }) => {
 	const id = Number(params.id);
-	if (!Number.isInteger(id) || !repo.getScenario(id)) error(404, 'Dieses Szenario gibt es nicht.');
+	if (!Number.isInteger(id) || !repo.getScenario(id)) error(404, { message: 'Scenario not found', code: 'scenarioNotFound' });
 	return { id };
 };
 
@@ -16,14 +17,14 @@ async function handle<T>(
 	request: Request,
 	params: { id: string },
 	run: (form: FormData, scenarioId: number) => T
-): Promise<T | ActionFailure<{ error: string }>> {
+): Promise<T | ActionFailure<{ error: Message }>> {
 	const form = await request.formData();
 	const scenario = repo.getScenario(Number(params.id));
-	if (!scenario) return fail(404, { error: 'Dieses Szenario gibt es nicht mehr.' });
+	if (!scenario) return fail(404, { error: { code: 'scenarioGone' } });
 	try {
 		return run(form, scenario.id);
 	} catch (e) {
-		if (e instanceof f.FormError) return fail(400, { error: e.message });
+		if (e instanceof f.FormError) return fail(400, { error: e.reason });
 		throw e;
 	}
 }
@@ -39,18 +40,18 @@ const sameTarget = (a: ScenarioChange, b: ScenarioChange) =>
 function checkRefs(change: ScenarioChange) {
 	const data = repo.loadData();
 	if (change.type === 'addItem' && !data.categories.some((c) => c.id === change.categoryId)) {
-		throw new f.FormError('Diese Kategorie gibt es nicht mehr.');
+		throw new f.FormError({ code: 'categoryGone' });
 	}
 	if (change.type === 'change' || change.type === 'remove') {
 		const list = change.target === 'item' ? data.items : data.incomes;
-		if (!list.some((x) => x.id === change.id)) throw new f.FormError('Diesen Eintrag gibt es nicht mehr.');
+		if (!list.some((x) => x.id === change.id)) throw new f.FormError({ code: 'entryGone' });
 	}
 }
 
 export const actions: Actions = {
 	saveScenario: ({ request, params }) =>
 		handle(request, params, (form, id) => {
-			repo.saveScenario({ id, name: f.text(form, 'name', 'Der Name'), note: f.optionalText(form, 'note', 500) });
+			repo.saveScenario({ id, name: f.name(form), note: f.optionalText(form, 'note', 500) });
 			return { saved: true };
 		}),
 
@@ -72,15 +73,15 @@ export const actions: Actions = {
 	deleteChange: ({ request, params, locals }) =>
 		handle(request, params, (form, id) => {
 			const index = Number(form.get('index'));
-			undoable(locals.user!.sessionId, 'Änderung entfernt', () =>
+			undoable(locals.user!.sessionId, { code: 'changeRemoved' }, () =>
 				repo.setScenarioChanges(id, repo.getScenario(id)!.changes.filter((_, i) => i !== index))
 			);
 			return { saved: true };
 		}),
 
-	copyScenario: async ({ request, params }) => {
+	copyScenario: async ({ request, params, locals }) => {
 		const result = await handle(request, params, (_, id) =>
-			repo.copyScenario(id, `${repo.getScenario(id)!.name} (Kopie)`.slice(0, 200))
+			repo.copyScenario(id, languages[locals.lang].scenario.copyName(repo.getScenario(id)!.name).slice(0, 200))
 		);
 		if (typeof result !== 'number') return result;
 		redirect(303, `/planen/${result}`);

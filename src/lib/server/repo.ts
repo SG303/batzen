@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
+import type { Message } from '#lib/i18n/index.ts';
 import { db, schema } from './db';
 import { dropAllUndo } from './undo';
-import { buildSnapshot, contributionPrompts, monthLabel, withContributions, type Snapshot } from '#lib/domain.ts';
+import { buildSnapshot, contributionPrompts, withContributions, type Snapshot } from '#lib/domain.ts';
 import type {
 	AssetType,
 	AssetVersion,
@@ -395,13 +396,13 @@ export function deleteCheckIn(id: number) {
 export function deletedLabel(
 	table: 'items' | 'itemVersions' | 'incomeSources' | 'incomeVersions' | 'assets' | 'assetVersions' | 'goals' | 'scenarios' | 'categories' | 'checkIns',
 	id: number
-): string {
+): Message {
 	const target = schema[table];
 	const row = db.select().from(target).where(eq(target.id, id)).get() as { name?: string; from?: Month; asOf?: Month } | undefined;
-	if (row?.name) return `«${row.name}» gelöscht`;
-	if (row?.from) return `Eintrag ab ${monthLabel(row.from)} gelöscht`;
-	if (row?.asOf) return `Check-in ${monthLabel(row.asOf)} gelöscht`;
-	return 'Gelöscht';
+	if (row?.name) return { code: 'deletedNamed', name: row.name };
+	if (row?.from) return { code: 'deletedVersion', from: row.from };
+	if (row?.asOf) return { code: 'deletedCheckIn', asOf: row.asOf };
+	return { code: 'deleted' };
 }
 
 // Whole database

@@ -24,7 +24,3 @@ export function savePrefs() {
 export function forPeriod(monthly: number): number {
 	return prefs.period === 'year' ? monthly * 12 : monthly;
 }
-
-export function periodSuffix(): string {
-	return prefs.period === 'year' ? 'im Jahr' : 'im Monat';
-}

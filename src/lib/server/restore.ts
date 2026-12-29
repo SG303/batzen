@@ -1,3 +1,4 @@
+import type { Message } from '#lib/i18n/index.ts';
 import { db, schema } from './db';
 import { resetAll } from './repo';
 import {
@@ -18,7 +19,14 @@ import {
 } from '#lib/domain.ts';
 
 /** A JSON export that cannot be restored. The message is shown in the UI. */
-export class RestoreError extends Error {}
+export class RestoreError extends Error {
+	readonly reason: Message;
+
+	constructor(reason: Message) {
+		super('at' in reason ? `${reason.code} (${reason.at})` : reason.code);
+		this.reason = reason;
+	}
+}
 
 type Obj = Record<string, unknown>;
 
@@ -31,7 +39,7 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
  */
 export function parseExport(raw: unknown): BudgetData {
 	if (!isObj(raw) || !['categories', 'items', 'incomes', 'checkIns'].every((k) => Array.isArray(raw[k]))) {
-		throw new RestoreError('Diese Datei ist kein Batzen-Export.');
+		throw new RestoreError({ code: 'notAnExport' });
 	}
 
 	const categories = list(raw.categories, 'categories', (c, at) => ({
@@ -259,7 +267,7 @@ export function restoreData(data: BudgetData) {
 // Validators. Each returns the value or throws with the path of the broken entry.
 
 function invalid(at: string): never {
-	throw new RestoreError(`Der Export ist unvollständig oder beschädigt (${at}).`);
+	throw new RestoreError({ code: 'exportDamaged', at });
 }
 
 function isObj(value: unknown): value is Obj {

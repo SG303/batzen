@@ -9,7 +9,6 @@
 	import {
 		compareScenario,
 		currentMonth,
-		intervalLabel,
 		savingsRate,
 		type ScenarioChange,
 		type ScenarioEffect
@@ -23,6 +22,9 @@
 	import Detail from '#lib/components/Detail.svelte';
 	import ScenarioChangeSheet from '#lib/components/ScenarioChangeSheet.svelte';
 	import type { PageProps } from './$types';
+	import { failureText, useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	let { data }: PageProps = $props();
 	const budget = $derived(data.data);
@@ -39,11 +41,11 @@
 	const rate = $derived({ actual: savingsRate(c.actual), scenario: savingsRate(c.scenario) });
 
 	const rows = $derived([
-		{ label: 'Einkommen', actual: c.actual.income.counted, scenario: c.scenario.income.counted },
-		{ label: 'Fixkosten', actual: c.actual.fixed, scenario: c.scenario.fixed },
-		{ label: 'Variable Kosten', actual: c.actual.variable, scenario: c.scenario.variable },
-		{ label: 'Sparen', actual: c.actual.saving, scenario: c.scenario.saving },
-		{ label: 'Frei', actual: c.actual.free, scenario: c.scenario.free, strong: true }
+		{ label: t.common.income, actual: c.actual.income.counted, scenario: c.scenario.income.counted },
+		{ label: t.common.fixed, actual: c.actual.fixed, scenario: c.scenario.fixed },
+		{ label: t.common.variable, actual: c.actual.variable, scenario: c.scenario.variable },
+		{ label: t.common.saving, actual: c.actual.saving, scenario: c.scenario.saving },
+		{ label: t.common.free, actual: c.actual.free, scenario: c.scenario.free, strong: true }
 	]);
 
 	/** What is open is part of the URL: ?aenderung=INDEX, ?aenderung=neu or ?umbenennen */
@@ -68,25 +70,26 @@
 	/** Copying leads away from an open change: ask before anything is written */
 	function mayLeave(cancel: () => void) {
 		if (!sheetDirty) return;
-		if (confirmDiscard()) sheetDirty = false;
+		if (confirmDiscard(t)) sheetDirty = false;
 		else cancel();
 	}
 
 	/** What a change does, in words: "80 % des heutigen Betrags", "fällt weg", "neu, 3’995.– jährlich" */
 	function describe(e: ScenarioEffect): string {
 		const ch = e.change;
-		if (ch.type === 'remove') return 'fällt weg';
-		if (ch.type === 'addItem' || ch.type === 'addIncome') return `neu, ${chfExact(ch.amount)} ${intervalLabel(ch.interval)}`;
-		return ch.mode === 'percent' ? `${ch.value} % des heutigen Betrags` : `neuer Betrag ${chfExact(ch.value)}`;
+		if (ch.type === 'remove') return t.scenario.dropped;
+		if (ch.type === 'addItem' || ch.type === 'addIncome') return t.common.new(`${chfExact(ch.amount)} ${t.interval[ch.interval]}`);
+		return ch.mode === 'percent' ? t.scenario.percent(ch.value) : t.scenario.newAmount(chfExact(ch.value));
 	}
 
 	/** Effect on what is left: more income adds, more cost takes away. */
 	const onFree = (e: ScenarioEffect) => (e.target === 'income' ? e.after - e.before : e.before - e.after);
 
-	const label = (ch: ScenarioChange) => (ch.type === 'addIncome' || ('target' in ch && ch.target === 'income') ? 'Einkommen' : 'Posten');
+	const deletedHint = (ch: ScenarioChange) =>
+		ch.type === 'addIncome' || ('target' in ch && ch.target === 'income') ? t.scenario.deletedIncome : t.scenario.deletedItem;
 </script>
 
-<svelte:head><title>{scenario.name} · Planen · Batzen</title></svelte:head>
+<svelte:head><title>{scenario.name} · {t.nav.planning} · Batzen</title></svelte:head>
 
 {#snippet removeChange(index: number)}
 	<form
@@ -99,36 +102,36 @@
 			}}
 	>
 		<input type="hidden" name="index" value={index} />
-		<button class="textbtn del">Änderung entfernen</button>
+		<button class="textbtn del">{t.scenario.removeChange}</button>
 	</form>
 {/snippet}
 
 <div class="spl" class:open={change !== null || renameOpen}>
 	<div class="mainp"><div class="page">
-		<Head title={scenario.name} back="/planen" backLabel="Planen">
-			<a href="{base}?umbenennen" class="ib" aria-label="Szenario umbenennen" title="Umbenennen" data-sveltekit-reset="false"><Pencil size={18} strokeWidth={1.75} /></a>
+		<Head title={scenario.name} back="/planen" backLabel={t.nav.planning}>
+			<a href="{base}?umbenennen" class="ib" aria-label={t.scenario.rename} title={t.scenario.renameShort} data-sveltekit-reset="false"><Pencil size={18} strokeWidth={1.75} /></a>
 		</Head>
 		{#if scenario.note}<p class="read soft mt-1">{scenario.note}</p>{/if}
 
-		<section class="mt-10 md:mt-16" aria-label="Was frei bleibt">
+		<section class="mt-10 md:mt-16" aria-label={t.scenario.whatIsLeft}>
 			<div class="fit"><p class="big" style="--n: {chf(forPeriod(Math.abs(c.scenario.free))).length + 1}">
-				{#if c.scenario.free >= 0}<span class="text-accent">{chf(forPeriod(c.scenario.free))}</span><small>frei</small>
-				{:else}<span class="text-critical">{chf(forPeriod(-c.scenario.free))}</span><small>zu viel</small>{/if}
+				{#if c.scenario.free >= 0}<span class="text-accent">{chf(forPeriod(c.scenario.free))}</span><small>{t.common.left}</small>
+				{:else}<span class="text-critical">{chf(forPeriod(-c.scenario.free))}</span><small>{t.common.tooMuch}</small>{/if}
 			</p></div>
 			<div class="mt-3 flex flex-wrap items-baseline gap-x-5">
 				<span class="soft">
-					{scenario.changes.length ? `heute ${chf(forPeriod(c.actual.free))}, ${chfDelta(forPeriod(c.scenario.free - c.actual.free))}` : 'noch keine Änderungen, gleich wie heute'}
+					{scenario.changes.length ? t.scenario.today(chf(forPeriod(c.actual.free)), chfDelta(forPeriod(c.scenario.free - c.actual.free))) : t.scenario.noChanges}
 				</span>
 				<PeriodSwitch />
 			</div>
 			{#if scale > 0}
 				<div class="mt-9 grid gap-5 md:mt-12">
 					<div>
-						<p class="label">Mit diesem Szenario</p>
+						<p class="label">{t.scenario.withScenario}</p>
 						<Lohnband income={c.scenario.income.counted} categories={c.scenario.categories} {scale} />
 					</div>
 					<div>
-						<p class="label">Heute</p>
+						<p class="label">{t.common.today}</p>
 						<Lohnband income={c.actual.income.counted} categories={c.actual.categories} {scale} />
 					</div>
 				</div>
@@ -136,31 +139,31 @@
 		</section>
 
 		<section class="mt-10 md:mt-14" aria-labelledby="changes">
-			<h2 id="changes" class="mb-2">Änderungen</h2>
+			<h2 id="changes" class="mb-2">{t.scenario.changes}</h2>
 			<ul>
 				{#each c.effects as e, i (i)}
 					<li>
 						{#if e.name === null}
 							<div class="line">
-								<span class="k">Gelöschter Eintrag<small>{label(e.change)}, gibt es nicht mehr</small></span>
+								<span class="k">{t.scenario.deletedEntry}<small>{deletedHint(e.change)}</small></span>
 								{@render removeChange(i)}
 							</div>
 						{:else}
 							<a href="{base}?aenderung={i}" class="line" class:on={editIndex === i} aria-current={editIndex === i ? 'true' : undefined} data-sveltekit-reset="false">
-								<span class="k">{e.name}<small>{e.active ? describe(e) : 'im Moment nicht aktiv, ohne Wirkung'}</small></span>
+								<span class="k">{e.name}<small>{e.active ? describe(e) : t.scenario.inactive}</small></span>
 								<span class="v num {e.active ? '' : 'soft'}">{chfDelta(forPeriod(onFree(e)))}</span>
 							</a>
 						{/if}
 					</li>
 				{/each}
 			</ul>
-			<a href="{base}?aenderung=neu" class="btn mt-3 {change === null && !renameOpen ? 'btn-primary' : ''}" data-sveltekit-reset="false"><Plus size={18} strokeWidth={1.75} />Änderung hinzufügen</a>
+			<a href="{base}?aenderung=neu" class="btn mt-3 {change === null && !renameOpen ? 'btn-primary' : ''}" data-sveltekit-reset="false"><Plus size={18} strokeWidth={1.75} />{t.scenario.addChange}</a>
 		</section>
 
 		<div class="mt-8">
-			<Topic title="Im Vergleich" answer="Zeile für Zeile">
+			<Topic title={t.scenario.comparison} answer={t.scenario.comparisonAnswer}>
 			<table class="tbl num">
-				<thead><tr><th><span class="sr-only">Zeile</span></th><th>Heute</th><th>Szenario</th><th>Differenz</th></tr></thead>
+				<thead><tr><th><span class="sr-only">{t.common.row}</span></th><th>{t.common.today}</th><th>{t.scenario.scenario}</th><th>{t.common.difference}</th></tr></thead>
 				<tbody>
 					{#each rows as r (r.label)}
 						<tr class={r.strong ? 'strong' : ''}>
@@ -171,26 +174,26 @@
 						</tr>
 					{/each}
 					<tr>
-						<th scope="row">Sparquote</th>
+						<th scope="row">{t.common.savingsRate}</th>
 						<td>{rate.actual ? `${decimal(rate.actual.total)} %` : '–'}</td>
 						<td>{rate.scenario ? `${decimal(rate.scenario.total)} %` : '–'}</td>
 						<td class="soft">
-							{rate.actual && rate.scenario ? `${rate.scenario.total >= rate.actual.total ? '+' : '−'}${decimal(Math.abs(rate.scenario.total - rate.actual.total))} Pkt.` : ''}
+							{rate.actual && rate.scenario ? t.common.points(`${rate.scenario.total >= rate.actual.total ? '+' : '−'}${decimal(Math.abs(rate.scenario.total - rate.actual.total))}`) : ''}
 						</td>
 					</tr>
 					<tr>
-						<th scope="row">Notgroschen</th>
-						<td>{c.emergency.actual === null ? '–' : `${decimal(c.emergency.actual)} Mt.`}</td>
-						<td>{c.emergency.scenario === null ? '–' : `${decimal(c.emergency.scenario)} Mt.`}</td>
+						<th scope="row">{t.common.emergencyFund}</th>
+						<td>{c.emergency.actual === null ? '–' : t.scenario.months(decimal(c.emergency.actual))}</td>
+						<td>{c.emergency.scenario === null ? '–' : t.scenario.months(decimal(c.emergency.scenario))}</td>
 						<td></td>
 					</tr>
 				</tbody>
-			</table>				<p class="meta mt-3">CHF {prefs.period === 'year' ? 'im Jahr' : 'im Monat'}. Notgroschen: heutiges Geld auf Konten geteilt durch die Ausgaben.</p>
+			</table>				<p class="meta mt-3">{t.scenario.comparisonHint(t.period[prefs.period])}</p>
 			</Topic>
 		</div>
 
 		<div class="fa mt-6">
-			<form method="post" action="?/copyScenario" use:enhance={({ cancel }) => mayLeave(cancel)}><button class="textbtn">Szenario kopieren</button></form>
+			<form method="post" action="?/copyScenario" use:enhance={({ cancel }) => mayLeave(cancel)}><button class="textbtn">{t.scenario.copy}</button></form>
 			<form
 				method="post"
 				action="?/deleteScenario"
@@ -200,14 +203,14 @@
 						await update();
 					}}
 			>
-				<button class="textbtn del">Szenario löschen</button>
+				<button class="textbtn del">{t.scenario.remove}</button>
 			</form>
 		</div>
 	</div></div>
 
 	{#if change !== null}
 		{#key change}
-			<Detail title={editIndex === null ? 'Neue Änderung' : 'Änderung bearbeiten'} onclose={close}>
+			<Detail title={editIndex === null ? t.scenario.newChange : t.scenario.editChange} onclose={close}>
 				<ScenarioChangeSheet
 					change={editIndex === null ? null : scenario.changes[editIndex]}
 					index={editIndex}
@@ -220,7 +223,7 @@
 			</Detail>
 		{/key}
 	{:else if renameOpen}
-		<Detail title="Szenario umbenennen" onclose={close}>
+		<Detail title={t.scenario.rename} onclose={close}>
 			<form
 				method="post"
 				action="?/saveScenario"
@@ -228,28 +231,28 @@
 				oninput={() => (sheetDirty = true)}
 				use:enhance={() => async ({ result, update }) => {
 					if (result.type === 'failure') {
-						renameError = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+						renameError = failureText(t, result.data);
 						return;
 					}
 					renameError = '';
 					sheetDirty = false;
 					await update({ reset: false });
-					notify('Gespeichert');
+					notify(t.common.saved);
 					close();
 				}}
 			>
 				<div>
-					<label class="label" for="scenario-name">Name</label>
+					<label class="label" for="scenario-name">{t.common.name}</label>
 					<input id="scenario-name" name="name" class="field" value={scenario.name} required autocomplete="off" />
 				</div>
 				<div>
-					<label class="label" for="scenario-note">Notiz</label>
+					<label class="label" for="scenario-note">{t.common.note}</label>
 					<textarea id="scenario-note" name="note" rows="3" class="field" maxlength="500">{scenario.note ?? ''}</textarea>
 				</div>
 				{#if renameError}<p class="err" role="alert">{renameError}</p>{/if}
 				<div class="fa bar">
-					<button class="btn btn-primary">Speichern</button>
-					<button type="button" class="textbtn" onclick={done}>Abbrechen</button>
+					<button class="btn btn-primary">{t.common.save}</button>
+					<button type="button" class="textbtn" onclick={done}>{t.common.cancel}</button>
 				</div>
 			</form>
 		</Detail>

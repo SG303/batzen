@@ -15,7 +15,7 @@ const dump = () =>
 			.map(([name, table]) => [name, db.select().from(table).all()])
 	);
 
-const remove = (run: () => unknown) => undoable(ME, 'gelöscht', run);
+const remove = (run: () => unknown) => undoable(ME, { code: 'deleted' }, run);
 const takeBack = () => undo(ME, pendingUndo(ME)!.token);
 const byName = <T extends { name: string }>(list: T[], name: string) => list.find((x) => x.name === name)!;
 
@@ -149,8 +149,8 @@ describe('undo', () => {
 describe('deletedLabel', () => {
 	it('names what was deleted', () => {
 		const data = repo.loadData();
-		expect(repo.deletedLabel('items', byName(data.items, 'Strom').id)).toBe('«Strom» gelöscht');
-		expect(repo.deletedLabel('assetVersions', byName(data.assets, 'Sparkonto').versions[0].id)).toBe('Eintrag ab Januar 2023 gelöscht');
-		expect(repo.deletedLabel('checkIns', data.checkIns[0].id)).toBe('Check-in Februar 2023 gelöscht');
+		expect(repo.deletedLabel('items', byName(data.items, 'Strom').id)).toEqual({ code: 'deletedNamed', name: 'Strom' });
+		expect(repo.deletedLabel('assetVersions', byName(data.assets, 'Sparkonto').versions[0].id)).toEqual({ code: 'deletedVersion', from: '2023-01' });
+		expect(repo.deletedLabel('checkIns', data.checkIns[0].id)).toEqual({ code: 'deletedCheckIn', asOf: '2023-02' });
 	});
 });

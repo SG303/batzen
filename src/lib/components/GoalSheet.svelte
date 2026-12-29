@@ -5,6 +5,9 @@
 	import { toInput } from '#lib/money.ts';
 	import { untrack } from 'svelte';
 	import MonthField from './MonthField.svelte';
+	import { failureText, useTexts } from '#lib/i18n/index.ts';
+
+	const t = useTexts();
 
 	/** Create a savings goal (goal = null) or edit one. */
 	let {
@@ -26,10 +29,10 @@
 
 	const submit: SubmitFunction = () => {
 		// Read before saving: afterwards this form may be gone
-		const message = goal ? 'Gespeichert' : 'Ziel erfasst';
+		const message = goal ? t.common.saved : t.goal.created;
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
-				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+				error = failureText(t, result.data);
 				return;
 			}
 			error = '';
@@ -45,33 +48,33 @@
 	{#if goal}<input type="hidden" name="id" value={goal.id} />{/if}
 
 	<div>
-		<label class="label" for="goal-name">Wofür</label>
-		<input id="goal-name" name="name" class="field" value={goal?.name ?? ''} required autocomplete="off" placeholder="z. B. Reise nach Japan" />
+		<label class="label" for="goal-name">{t.goal.name}</label>
+		<input id="goal-name" name="name" class="field" value={goal?.name ?? ''} required autocomplete="off" placeholder={t.goal.namePlaceholder} />
 	</div>
 
 	<div>
-			<label class="label" for="goal-target">Zielbetrag in CHF</label>
+			<label class="label" for="goal-target">{t.goal.target}</label>
 			<input id="goal-target" name="target" class="field num" inputmode="decimal" autocomplete="off" placeholder="8000" value={goal ? toInput(goal.target) : ''} required />
 		</div>
 
-	<MonthField name="due" id="goal-due" label="Bis wann" bind:value={due} yearsAhead={40} />
+	<MonthField name="due" id="goal-due" label={t.goal.due} bind:value={due} yearsAhead={40} />
 
 	<div>
-		<label class="label" for="goal-asset">Fortschritt</label>
+		<label class="label" for="goal-asset">{t.goal.progress}</label>
 		<select id="goal-asset" name="assetId" class="field" bind:value={assetId} onchange={() => (dirty = true)}>
-			<option value="">Von Hand eintragen</option>
-			{#each assetOptions as a (a.id)}<option value={String(a.id)}>Saldo von {a.name}</option>{/each}
+			<option value="">{t.goal.byHand}</option>
+			{#each assetOptions as a (a.id)}<option value={String(a.id)}>{t.goal.balanceOf(a.name)}</option>{/each}
 		</select>
 		<p class="hint">
 			{assetId
-				? 'Der Saldo zählt als Stand. Fliesst ein Sparposten in diese Anlage, ist er das Spartempo, sonst das, was jeden Monat frei bleibt.'
-				: 'Verglichen wird mit dem, was jeden Monat frei bleibt, plus Sparposten, die in keine Anlage fliessen.'}
+				? t.goal.balanceHint
+				: t.goal.byHandHint}
 		</p>
 	</div>
 
 	{#if !assetId}
 		<div>
-				<label class="label" for="goal-saved">Bereits gespart in CHF</label>
+				<label class="label" for="goal-saved">{t.goal.saved}</label>
 				<input id="goal-saved" name="saved" class="field num" inputmode="decimal" autocomplete="off" placeholder="0" value={goal?.saved ? toInput(goal.saved) : ''} />
 			</div>
 	{/if}
@@ -80,8 +83,8 @@
 
 	{#if !goal || dirty}
 		<div class="fa bar">
-			<button class="btn btn-primary">{goal ? 'Speichern' : 'Ziel erfassen'}</button>
-			{#if !goal}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
+			<button class="btn btn-primary">{goal ? t.common.save : t.goal.create}</button>
+			{#if !goal}<button type="button" class="textbtn" onclick={onclose}>{t.common.cancel}</button>{/if}
 		</div>
 	{/if}
 </form>
@@ -99,6 +102,6 @@
 			}}
 	>
 		<input type="hidden" name="id" value={goal.id} />
-		<button class="textbtn del">Ziel löschen</button>
+		<button class="textbtn del">{t.goal.remove}</button>
 	</form>
 {/if}

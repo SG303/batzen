@@ -11,21 +11,30 @@ import {
 	type ItemKind,
 	type ScenarioChange
 } from '#lib/domain.ts';
+import type { Message } from '#lib/i18n/index.ts';
 import { parseChf } from '#lib/money.ts';
 
-/** Small, explicit parsers for form posts. Each returns a value or an error message. */
+/** Small, explicit parsers for form posts. Each returns a value or throws a FormError. */
 
-export class FormError extends Error {}
+/** Invalid input. Carries the message as a code, the interface turns it into text. */
+export class FormError extends Error {
+	readonly reason: Message;
 
-export function text(form: FormData, key: string, label: string): string {
-	const value = String(form.get(key) ?? '').trim();
-	if (!value) throw new FormError(`${label} fehlt.`);
+	constructor(reason: Message) {
+		super(reason.code);
+		this.reason = reason;
+	}
+}
+
+export function name(form: FormData): string {
+	const value = String(form.get('name') ?? '').trim();
+	if (!value) throw new FormError({ code: 'nameMissing' });
 	return value.slice(0, 200);
 }
 
 export function id(form: FormData, key = 'id'): number {
 	const value = Number(form.get(key));
-	if (!Number.isInteger(value) || value <= 0) throw new FormError('Eintrag nicht gefunden.');
+	if (!Number.isInteger(value) || value <= 0) throw new FormError({ code: 'entryNotFound' });
 	return value;
 }
 
@@ -36,13 +45,13 @@ export function optionalId(form: FormData, key: string): number | undefined {
 
 export function month(form: FormData, key = 'from'): string {
 	const value = String(form.get(key) ?? '');
-	if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) throw new FormError('Wähle einen gültigen Monat.');
+	if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) throw new FormError({ code: 'monthInvalid' });
 	return value;
 }
 
 export function amount(form: FormData): number {
 	const value = parseChf(String(form.get('amount') ?? ''));
-	if (value === null) throw new FormError('Gib einen Betrag ein, zum Beispiel 49.90.');
+	if (value === null) throw new FormError({ code: 'amountInvalid', example: '49.90' });
 	return value;
 }
 
@@ -91,14 +100,14 @@ export function share(form: FormData): number {
 	const raw = form.get('share');
 	if (raw === null) return 100;
 	const value = /^\d+$/.test(String(raw).trim()) ? Number(raw) : NaN;
-	if (!(value <= 100)) throw new FormError('Gib deinen Anteil als ganze Zahl von 0 bis 100 ein.');
+	if (!(value <= 100)) throw new FormError({ code: 'shareInvalid' });
 	return value;
 }
 
 /** A whole percentage, e.g. "80" or "80 %". */
 export function percent(form: FormData, key = 'value'): number {
 	const value = Number(String(form.get(key) ?? '').replace(/[%\s]/g, '').replace(',', '.'));
-	if (!Number.isFinite(value) || value < 0 || value > 1000) throw new FormError('Gib eine Prozentzahl ein, zum Beispiel 80.');
+	if (!Number.isFinite(value) || value < 0 || value > 1000) throw new FormError({ code: 'percentInvalid' });
 	return Math.round(value);
 }
 
@@ -107,7 +116,7 @@ export function optionalAmount(form: FormData, key: string): number | null {
 	const raw = String(form.get(key) ?? '').trim();
 	if (!raw) return null;
 	const value = parseChf(raw);
-	if (value === null) throw new FormError('Gib einen Betrag ein, zum Beispiel 8000.');
+	if (value === null) throw new FormError({ code: 'amountInvalid', example: '8000' });
 	return value;
 }
 
@@ -120,7 +129,7 @@ export function scenarioChange(form: FormData): ScenarioChange {
 	if (what === 'newItem') {
 		return {
 			type: 'addItem',
-			name: text(form, 'name', 'Der Name'),
+			name: name(form),
 			categoryId: id(form, 'categoryId'),
 			kind: kind(form),
 			amount: amount(form),
@@ -131,20 +140,20 @@ export function scenarioChange(form: FormData): ScenarioChange {
 	if (what === 'newIncome') {
 		return {
 			type: 'addIncome',
-			name: text(form, 'name', 'Der Name'),
+			name: name(form),
 			amount: amount(form),
 			interval: interval(form) === 'yearly' ? 'yearly' : 'monthly',
 			thirteenth: form.get('thirteenth') === 'on'
 		};
 	}
 	const match = /^(item|income):(\d+)$/.exec(what);
-	if (!match) throw new FormError('Wähle aus, was sich ändert.');
+	if (!match) throw new FormError({ code: 'changeMissing' });
 	const target = match[1] as 'item' | 'income';
 	const targetId = Number(match[2]);
 	const mode = String(form.get('mode'));
 	if (mode === 'remove') return { type: 'remove', target, id: targetId };
 	if (mode === 'percent') return { type: 'change', target, id: targetId, mode, value: percent(form) };
 	const value = parseChf(String(form.get('value') ?? ''));
-	if (value === null) throw new FormError('Gib einen Betrag ein, zum Beispiel 2400.');
+	if (value === null) throw new FormError({ code: 'amountInvalid', example: '2400' });
 	return { type: 'change', target, id: targetId, mode: 'amount', value };
 }
