@@ -3,7 +3,7 @@ services:
     # Defaults to the release this file belongs to (updated by every release). To update or roll
     # back, set BATZEN_TAG in .env, e.g. BATZEN_TAG=0.3.0 for one release or
     # BATZEN_TAG=0.3 for the newest 0.3.x (the tags are listed on the package page on GitHub).
-    image: ghcr.io/sg303/batzen:${BATZEN_TAG:-0.2.5}
+    image: ghcr.io/sg303/batzen:${BATZEN_TAG:-0.3.0}
     restart: unless-stopped
     # Settings of the app, see .env.example. Invalid values stop the start; the log names the setting.
     environment:
