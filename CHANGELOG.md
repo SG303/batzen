@@ -8,10 +8,19 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 - `/api/health` for monitoring: answers without a login with the status and the version, and with 503 when the database does not respond. The container health check uses it. Nothing to change on the server.
 - `HOST_PORT` in `.env` sets the port on the server (default 3000, as before).
+- Deleting an entry no longer asks first but offers "Rückgängig", which brings it back exactly, with its whole history, notes and links. The offer stays until you use it, close it or go to another page. Loading sample data, restoring an export, deleting all data and deleting a user still ask.
+- A short message confirms that something was saved.
+- Every entry has its own address, so the back button closes it and links to it work.
 - `.env.example` lists every setting with its allowed values. `BACKUP_HOUR` and `BACKUP_KEEP` can now be set in `.env` (needs the new `compose.yaml`).
 
 ### Changed
 
+- New look on every page: one typeface, calmer colours in light and dark, and one big number at the top instead of a sentence.
+- On a PC there is a sidebar, and items, assets, goals and scenarios open beside the list. On the phone they open as a page of their own with the buttons at the bottom.
+- The tab bar on the phone has five entries. History, planning and settings are under "Mehr", together with the switch for light and dark, which is at the bottom of the sidebar on a PC.
+- The overview shows the list first and the flow diagram one tap away; a device that already has a choice keeps it. Categories in the items list can be folded.
+- The check-in hides the navigation while you go through the entries. On a PC, Enter confirms and Esc goes back.
+- Your own share is a number field and takes any whole percentage, e.g. 33 %, instead of steps of five.
 - The app checks its settings at startup and **does not start with an invalid one**. Until now a wrong `BACKUP_HOUR` or `BACKUP_KEEP` was silently replaced by the default, and an unknown `TZ` by UTC. The log names the setting and what is allowed. Before updating, compare your settings with `.env.example`; `BACKUP_KEEP=0` is no longer allowed.
 - An empty `BACKUP_HOUR` or `BACKUP_KEEP` now means the default instead of 0.
 - Log lines start with the UTC time and the level (`INFO`, `WARN`, `ERROR`), one line per event.

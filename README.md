@@ -25,9 +25,9 @@
 
 A personal, self-hosted budget app for the big picture. Instead of logging every transaction, you record recurring costs (rent, insurance, subscriptions, taxes), rough estimates for variable costs (groceries, train tickets) and your income. A short check-in a few times a year keeps the numbers current.
 
-- **Overview**: how your income splits into categories and what is left, per month or per year, as a band, a flow diagram (income → spending, saving, left over → categories and saving items) or a list. The saving rate is split into what you save on purpose (saving items) and what is simply left over
+- **Overview**: how your income splits into categories and what is left, per month or per year, as a band, a list or a flow diagram (income → spending, saving, left over → categories and saving items). The saving rate is split into what you save on purpose (saving items) and what is simply left over
 - **Items**: every cost and income keeps a history ("from March 2025: 2'560.–"), so changes and past years stay comparable
-- **Shared costs**: record the total and your own share (e.g. rent split with a partner)
+- **Shared costs**: record the total and your own share in percent (e.g. rent split with a partner)
 - **Income**: salary incl. 13th month; bonus and expenses (Spesen) are tracked separately and not counted in the budget
 - **Assets**: accounts, pillar 3a, pension fund, securities and crypto as balances (no transactions). Shows total, freely available and tied-up money, a split by type and provider, the emergency fund in months of spending, and the total at every year end (for the tax return)
 - **Contributions and market**: link a saving item (e.g. pillar 3a) to the asset it feeds. The check-in asks how much you actually paid in since the last check-in (prefilled with the budget estimate) and splits the balance change into your contributions and the market
@@ -38,8 +38,9 @@ A personal, self-hosted budget app for the big picture. Instead of logging every
 - **Check-in**: a reminder in the overview and a dot in the navigation once the last check-in is five months old. Walk through all items and asset balances, confirm or change them, and confirm the contributions to linked assets; pick a past month to backfill earlier years
 - **Backups**: a copy of the database every night, the last 30 are kept; JSON export and restore under Settings
 - **Login**: on first start you create an account; further accounts can be added under Settings. All accounts share the same budget. Sessions last 30 days and extend while you use the app
-- **Privacy mode**: one tap on the eye in the header hides every amount, e.g. when someone looks at your phone. Kept per device
-- Light and dark mode, optimized for phones, installable as a home screen app
+- **Undo**: deleting an entry offers "Rückgängig", which brings it back with its whole history and links
+- **Privacy mode**: one tap on the eye at the top of the page hides every amount, e.g. when someone looks at your phone. Kept per device
+- Light and dark mode, made for phone and PC (entries open beside the list), installable as a home screen app
 
 ## Stack
 
@@ -94,7 +95,7 @@ docker compose exec batzen node scripts/reset-password.js <username>
 
 ## Versioning
 
-Batzen follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and keeps a [changelog](CHANGELOG.md) in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. The version is shown at the bottom of every page (with the short commit hash of the image, e.g. `v0.1.0+abcdef1`).
+Batzen follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and keeps a [changelog](CHANGELOG.md) in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. The version is shown at the bottom of the sidebar and, on the phone, under "Mehr" (with the short commit hash of the image, e.g. `v0.1.0+abcdef1`).
 
 - `package.json` is the single source of truth for the version. Version 0.x means the app is still evolving; bump to 1.0.0 once the data format and the export are considered stable.
 - **MAJOR**: incompatible change (e.g. an export format that older versions cannot read, a manual migration step). **MINOR**: new feature. **PATCH**: bug fix or small improvement.
