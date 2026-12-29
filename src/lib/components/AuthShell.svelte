@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import LanguageChoice from '#lib/components/LanguageChoice.svelte';
 	import Logo from '#lib/components/Logo.svelte';
 
 	/** Frame for the pages shown before logging in: no navigation, one narrow column. */
@@ -15,4 +16,5 @@
 	<h1 class="mt-[12vh]">{title}</h1>
 	<p class="soft mt-2">{intro}</p>
 	<div class="mt-8">{@render children()}</div>
+	<div class="mt-14"><LanguageChoice low /></div>
 </main>

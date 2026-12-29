@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { de } from './de.ts';
-import { failureText, messageText, type Message } from './index.ts';
+import { en } from './en.ts';
+import { failureText, languages, messageText, type Message } from './index.ts';
 
 describe('German months, intervals and times', () => {
 	it('labels months, optionally short', () => {
@@ -50,5 +52,35 @@ describe('messages from the server', () => {
 	it('explain why a form was not saved, with a general reason as fallback', () => {
 		expect(failureText(de, { error: { code: 'monthInvalid' } })).toBe('Wähle einen gültigen Monat.');
 		expect(failureText(de, undefined)).toBe('Speichern fehlgeschlagen.');
+	});
+});
+
+describe('English', () => {
+	it('labels months, due months and times', () => {
+		expect(en.month('2026-03')).toBe('March 2026');
+		expect(en.month('2026-03', true)).toBe('Mar 2026');
+		expect(en.date(new Date(2026, 2, 5))).toBe('5 March 2026');
+		expect(en.due({ interval: 'quarterly', dueMonth: 2 })).toBe('due in Feb, May, Aug, Nov');
+		expect([0, 1, 5, 24].map(en.monthsAgo)).toEqual(['this month', 'a month ago', '5 months ago', '2 years ago']);
+	});
+
+	it('uses singular and plural', () => {
+		expect([1, 2].map(en.version.entries)).toEqual(['1 entry', '2 entries']);
+		expect(messageText(en, { code: 'dataRestored', day: '2026-10-27', items: 1, incomes: 2, checkIns: 0 })).toBe(
+			'Restored the export of 27 October 2026: 1 item, 2 incomes and 0 check-ins.'
+		);
+		expect(messageText(en, { code: 'tooManyAttempts', seconds: 1 })).toBe('Too many failed attempts. Try again in 1 second.');
+	});
+
+	it('has no German left in it', () => {
+		const source = readFileSync(new URL('./en.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+		expect(source.match(/.*([äöüÄÖÜß«»]|\b(und|oder|nicht|der|die|das|ein|eine|mit|für|von|im|Franken)\b).*/g)).toBeNull();
+	});
+});
+
+describe('every language', () => {
+	it('has as many first categories as there are colours, and its own name', () => {
+		for (const t of Object.values(languages)) expect(new Set(t.defaultCategories).size).toBe(8);
+		expect(Object.values(languages).map((t) => t.language.name)).toEqual(['Deutsch', 'English']);
 	});
 });

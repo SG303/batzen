@@ -3,6 +3,7 @@
 	import Compass from '@lucide/svelte/icons/compass';
 	import Settings from '@lucide/svelte/icons/settings-2';
 	import Head from '#lib/components/Head.svelte';
+	import LanguageChoice from '#lib/components/LanguageChoice.svelte';
 	import ThemeChoice from '#lib/components/ThemeChoice.svelte';
 	import { VERSION } from '#lib/version.ts';
 	import type { PageProps } from './$types';
@@ -35,6 +36,8 @@
 	</ul>
 	<p class="label mt-8 mb-0!">{t.theme.label}</p>
 	<ThemeChoice />
+	<p class="label mt-6 mb-0!">{t.language.label}</p>
+	<LanguageChoice />
 	<form method="post" action="/einstellungen?/logout" class="mt-6"><button class="textbtn">{t.settings.logout}</button></form>
 	<p class="meta mt-6">{t.more.account(data.user.username, VERSION)}</p>
 </div></div></div>

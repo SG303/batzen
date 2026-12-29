@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
-import type { Message } from '#lib/i18n/index.ts';
+import { DEFAULT_LANG, languages, type Lang, type Message } from '#lib/i18n/index.ts';
 import { db, schema } from './db';
 import { dropAllUndo } from './undo';
 import { buildSnapshot, contributionPrompts, withContributions, type Snapshot } from '#lib/domain.ts';
@@ -423,20 +423,10 @@ export function resetAll() {
 	});
 }
 
-export const DEFAULT_CATEGORIES = [
-	'Wohnen',
-	'Steuern',
-	'Versicherungen & Gesundheit',
-	'Essen & Alltag',
-	'Mobilität',
-	'Abos & Medien',
-	'Freizeit',
-	'Sparen & Vorsorge'
-];
-
-export function ensureCategories() {
+/** A budget without categories gets the usual ones, named in the language it is started in. */
+export function ensureCategories(lang: Lang = DEFAULT_LANG) {
 	if (db.select({ id: categories.id }).from(categories).limit(1).get()) return;
 	db.insert(categories)
-		.values(DEFAULT_CATEGORIES.map((name, i) => ({ name, color: i + 1, sort: i + 1 })))
+		.values(languages[lang].defaultCategories.map((name, i) => ({ name, color: i + 1, sort: i + 1 })))
 		.run();
 }

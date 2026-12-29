@@ -4,6 +4,15 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- The app now speaks English as well. Switch between "Deutsch" and "English" under Settings, on the phone under "Mehr", and on the login page. The choice is kept per device. Without a choice nothing changes for you: a budget started in 2026 or earlier stays German; new ones follow the language of the browser.
+- A new budget that is started in English gets English names for its first categories. Existing categories and everything else you entered stay as they are.
+
+### Changed
+
+- Amounts may be typed with commas between thousands, as is common in English: `1,234.50` is read as 1234.50. Until now `1,234` was read as 1.23. `12,50` still means 12.50.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

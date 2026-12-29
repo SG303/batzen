@@ -1,5 +1,6 @@
 import { db, schema } from './db';
-import { DEFAULT_CATEGORIES, loadData, resetAll } from './repo';
+import { de } from '#lib/i18n/de.ts';
+import { loadData, resetAll } from './repo';
 import {
 	buildSnapshot,
 	contributionPrompts,
@@ -140,7 +141,7 @@ export function loadSample() {
 	resetAll();
 	db.transaction((tx) => {
 		const catIds = new Map<string, number>();
-		DEFAULT_CATEGORIES.forEach((name, i) => {
+		de.defaultCategories.forEach((name, i) => {
 			const row = tx
 				.insert(schema.categories)
 				.values({ name, color: i + 1, sort: i + 1 })

@@ -1,17 +1,21 @@
 import { getContext, setContext } from 'svelte';
 import { de, type Texts } from './de.ts';
+import { en } from './en.ts';
 
 export type { Texts };
 
 /**
- * All languages. Another one is a file with the same keys (`export const en: Texts`), entered here;
+ * All languages. Another one is a file with the same keys (like `en: Texts`), entered here;
  * a missing text then fails the type check.
  */
-export const languages = { de } satisfies Record<string, Texts>;
+export const languages = { de, en } satisfies Record<string, Texts>;
 
 export type Lang = keyof typeof languages;
 
 export const DEFAULT_LANG: Lang = 'de';
+
+/** The choice per device, see requestLang() in server/lang.ts */
+export const LANG_COOKIE = 'lang';
 
 const KEY = Symbol('texts');
 

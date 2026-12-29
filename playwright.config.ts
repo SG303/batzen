@@ -8,6 +8,8 @@ export default defineConfig({
 		{ name: 'mobile', use: { ...devices['Pixel 7'] } }
 	],
 	use: {
+		// Without a choice the app follows the language of the browser
+		locale: 'de-CH',
 		baseURL: 'http://127.0.0.1:4175',
 		launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
 	},

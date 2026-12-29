@@ -1,10 +1,11 @@
 import { redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import type { Theme } from '#lib/theme.ts';
-import { DEFAULT_LANG, languages } from '#lib/i18n/index.ts';
+import { DEFAULT_LANG, LANG_COOKIE, languages } from '#lib/i18n/index.ts';
 import { PRIVACY_COOKIE } from '#lib/privacy.svelte.ts';
-import { hasUsers, SESSION_COOKIE, validateSession } from '#lib/server/auth.ts';
+import { firstUserMonth, hasUsers, SESSION_COOKIE, validateSession } from '#lib/server/auth.ts';
 import { startBackups } from '#lib/server/backup.ts';
+import { requestLang } from '#lib/server/lang.ts';
 import { log } from '#lib/server/log.ts';
 
 export const init: ServerInit = () => startBackups();
@@ -59,10 +60,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const cookie = event.cookies.get('theme');
 	const theme: Theme = cookie === 'light' || cookie === 'dark' ? cookie : 'system';
 	event.locals.theme = theme;
-	event.locals.lang = DEFAULT_LANG;
 	event.locals.privacy = event.cookies.get(PRIVACY_COOKIE) === '1';
 
 	const path = event.url.pathname.replace(/\/?__data\.json$/, '') || '/';
+	event.locals.lang =
+		path === HEALTH
+			? DEFAULT_LANG
+			: requestLang(event.cookies.get(LANG_COOKIE), event.request.headers.get('accept-language'), firstUserMonth);
 	const token = event.cookies.get(SESSION_COOKIE);
 	event.locals.user = token && path !== HEALTH ? validateSession(token) : null;
 

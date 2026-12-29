@@ -74,8 +74,8 @@ describe('texts belong into the language files', () => {
 	});
 
 	it('no other module has a German text, apart from the content of the budget', () => {
-		// Sample data, the names of the first categories and the note in the export are data, not interface
-		const data = ['lib/server/sample.ts', 'lib/server/repo.ts', 'routes/(app)/export/+server.ts'];
+		// Sample data and the note in the export are data, not interface
+		const data = ['lib/server/sample.ts', 'routes/(app)/export/+server.ts'];
 		const found = files('.ts')
 			.filter((f) => !f.endsWith('.test.ts') && !f.startsWith('lib/i18n/') && !data.includes(f))
 			.flatMap((f) =>

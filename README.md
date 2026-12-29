@@ -4,7 +4,7 @@
 
 ![Batzen budget overview (sample data)](assets/screenshot.png)
 
-<p align="center"><sub>The user interface is in German.</sub></p>
+<p align="center"><sub>The user interface speaks German and English (this picture: German).</sub></p>
 
 > [!NOTE]
 > Personal project, built with AI coding agents under my supervision. Review the code carefully before you use it.
@@ -40,6 +40,7 @@ A personal, self-hosted budget app for the big picture. Instead of logging every
 - **Login**: on first start you create an account; further accounts can be added under Settings. All accounts share the same budget. Sessions last 30 days and extend while you use the app
 - **Undo**: deleting an entry offers "Rückgängig", which brings it back with its whole history and links
 - **Privacy mode**: one tap on the eye at the top of the page hides every amount, e.g. when someone looks at your phone. Kept per device
+- **German and English**: switch under Settings, on the phone under "More", and on the login page. Without a choice the app follows the browser; a budget started in 2026 or earlier, when there was only German, stays German. What you enter yourself, the addresses of the pages and the sample data are not translated
 - Light and dark mode, made for phone and PC (entries open beside the list), installable as a home screen app
 
 ## Stack
