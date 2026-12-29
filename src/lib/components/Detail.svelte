@@ -1,5 +1,6 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
+	import PrivacyToggle from './PrivacyToggle.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import { onMount, tick, type Snippet } from 'svelte';
 
@@ -35,6 +36,8 @@
 			<span class="pc"><X size={16} strokeWidth={1.75} /></span>
 		</button>
 		<h2 id="detail-title" bind:this={heading} tabindex="-1" class="outline-none">{title}</h2>
+		<!-- On the PC the page header with its eye stays visible -->
+		<span class="phone"><PrivacyToggle /></span>
 	</div>
 	{@render children()}
 </aside>
