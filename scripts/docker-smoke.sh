@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Docker smoke test: builds the image (unless IMAGE is set and SKIP_BUILD=1), starts it with
+# compose.yaml and checks the health check, the setup page, the user, saving data, a backup and
+# that the data survives a new container. Uses its own compose project and volumes, never a .env file.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+IMAGE="${IMAGE:-batzen:smoke}"
+PORT="${PORT:-4390}"
+PROJECT="batzen-smoke"
+TAG="smoke-test"
+URL="http://127.0.0.1:$PORT"
+TMP="$(mktemp -d)"
+JAR="$TMP/cookies"
+
+unset BACKUP_PATH HOST_PORT COMPOSE_FILE COMPOSE_PROFILES
+export BATZEN_TAG="$TAG"
+
+printf 'services:\n  batzen:\n    ports: !override\n      - "127.0.0.1:%s:3000"\n' "$PORT" >"$TMP/port.yaml"
+
+compose() {
+	docker compose --env-file /dev/null -p "$PROJECT" -f compose.yaml -f "$TMP/port.yaml" "$@"
+}
+
+cleanup() {
+	compose down -v --timeout 5 >/dev/null 2>&1 || true
+	docker image rm "ghcr.io/sg303/batzen:$TAG" >/dev/null 2>&1 || true
+	rm -rf "$TMP"
+}
+trap cleanup EXIT
+
+fail() {
+	echo "FAIL: $*" >&2
+	compose logs >&2 || true
+	exit 1
+}
+
+start() {
+	local status="starting"
+	compose up -d --pull never --force-recreate || fail "the container did not start"
+	for _ in $(seq 1 60); do
+		status="$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -aq batzen)")"
+		[ "$status" = healthy ] && return
+		sleep 1
+	done
+	fail "the container is $status"
+}
+
+# post <path> <form data>: sends a form like the browser does and expects a JSON answer without failure
+post() {
+	local answer
+	answer="$(curl -fsS -b "$JAR" -c "$JAR" -H "Origin: $URL" -H 'Accept: application/json' -H 'x-sveltekit-action: true' --data "$2" "$URL$1")" ||
+		fail "POST $1"
+	case "$answer" in
+	*'"type":"failure"'* | *'"type":"error"'*) fail "POST $1 was refused" ;;
+	esac
+}
+
+# The number of items in the export, which needs the login
+items() {
+	curl -fsS -b "$JAR" "$URL/export" | grep -o '"categoryId"' | wc -l
+}
+
+if [ "${SKIP_BUILD:-0}" != 1 ]; then docker build -t "$IMAGE" .; fi
+compose down -v --timeout 5 >/dev/null 2>&1 || true
+docker tag "$IMAGE" "ghcr.io/sg303/batzen:$TAG"
+
+start
+echo "ok: starts with compose.yaml and turns healthy"
+
+version="$(sed -n 's/^[[:space:]]*"version": "\(.*\)",$/\1/p' package.json)"
+health="$(curl -fsS "$URL/api/health")" || fail "/api/health does not answer"
+[ "$health" = "{\"status\":\"ok\",\"version\":\"$version\"}" ] || fail "/api/health answers $health"
+echo "ok: /api/health answers without a login"
+
+# A fresh database shows the setup page
+curl -fsS -o /dev/null "$URL/einrichten" || fail "/einrichten does not answer"
+echo "ok: the setup page answers"
+
+uid="$(compose exec -T batzen id -u)"
+[ "$uid" = 1000 ] || fail "runs as UID $uid instead of 1000"
+echo "ok: runs as UID 1000"
+
+post /einrichten 'username=smoke&password=smoke-test-1234&repeat=smoke-test-1234'
+post '/einstellungen?/sample' ''
+before="$(items)"
+[ "$before" -gt 0 ] || fail "no items after loading the sample data"
+post '/einstellungen?/backup' ''
+compose exec -T batzen sh -c 'ls /backups' | grep -Eq '^batzen-[0-9-]{10}\.db$' || fail "no backup in /backups"
+echo "ok: saves data and writes a backup"
+
+start
+[ "$(items)" = "$before" ] || fail "the data did not survive a new container"
+echo "ok: login and data survive a new container"
+echo "Docker smoke test passed"

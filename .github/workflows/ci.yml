@@ -55,18 +55,11 @@ jobs:
           build-args: COMMIT=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Start the image and wait until it is healthy
-        run: |
-          docker run -d --name batzen -p 3000:3000 --health-interval=2s --health-start-period=0s batzen:ci
-          for _ in $(seq 1 30); do
-            status=$(docker inspect -f '{{.State.Health.Status}}' batzen)
-            [ "$status" = healthy ] && break
-            sleep 2
-          done
-          docker logs batzen
-          [ "$status" = healthy ] || { echo "Container is $status"; exit 1; }
-          # A fresh database shows the setup page
-          curl -fsS -o /dev/null http://localhost:3000/einrichten
+      - name: Smoke test
+        run: scripts/docker-smoke.sh
+        env:
+          IMAGE: batzen:ci
+          SKIP_BUILD: '1'
 
   # Publishes a new version: pushes the image to GHCR as <version> and <major.minor>, then
   # creates the tag and the GitHub release. An existing tag is never moved. The image comes
