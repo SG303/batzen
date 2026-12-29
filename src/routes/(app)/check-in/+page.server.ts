@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { applyCheckIn, deleteCheckIn, updateCheckInNote, type CheckInChange } from '#lib/server/repo.ts';
+import { applyCheckIn, deleteCheckIn, deletedLabel, updateCheckInNote, type CheckInChange } from '#lib/server/repo.ts';
 import { parseChanges, parseContributions } from '#lib/server/check-in.ts';
+import { undoable } from '#lib/server/undo.ts';
 import type { Actions } from './$types';
 
 function note(form: FormData): string | null {
@@ -34,11 +35,11 @@ export const actions: Actions = {
 		return { saved: true };
 	},
 
-	delete: async ({ request }) => {
+	delete: async ({ request, locals }) => {
 		const form = await request.formData();
 		const id = Number(form.get('id'));
 		if (!Number.isInteger(id) || id <= 0) return fail(400, { error: 'Check-in nicht gefunden.' });
-		deleteCheckIn(id);
+		undoable(locals.user!.sessionId, deletedLabel('checkIns', id), () => deleteCheckIn(id));
 		const back = String(form.get('back') ?? '/');
 		redirect(303, back.startsWith('/') && !back.startsWith('//') ? back : '/');
 	}

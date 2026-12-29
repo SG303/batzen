@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { here } from '#lib/action.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -49,6 +50,7 @@
 	const ownerField = $derived({ item: 'itemId', income: 'sourceId', asset: 'assetId' }[variant]);
 	const endWord = $derived({ item: 'Kündigen', income: 'Beenden', asset: 'Auflösen' }[variant]);
 	const endedWord = $derived({ item: 'gekündigt', income: 'beendet', asset: 'aufgelöst' }[variant]);
+	const ended = $derived({ item: 'Gekündigt', income: 'Beendet', asset: 'Aufgelöst' }[variant]);
 	const endFrom = $derived({ item: 'Gekündigt ab', income: 'Beendet ab', asset: 'Aufgelöst ab' }[variant]);
 
 	function open(next: Mode) {
@@ -68,14 +70,17 @@
 		return text;
 	}
 
-	const submit: SubmitFunction = () => {
+	const submit: SubmitFunction = ({ action }) => {
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
 				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
 				return;
 			}
+			const message = mode?.kind === 'end' ? ended : 'Gespeichert';
 			mode = null;
 			await update({ reset: false });
+			// A deletion has its own message with "Rückgängig"
+			if (action.search.endsWith('/saveVersion') || action.search.endsWith('/saveIncomeVersion')) notify(message);
 		};
 	};
 </script>

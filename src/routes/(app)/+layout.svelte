@@ -12,6 +12,7 @@
 	import Logo from '#lib/components/Logo.svelte';
 	import { chrome } from '#lib/chrome.svelte.ts';
 	import { afterNavigate } from '$app/navigation';
+	import Messages from '#lib/components/Messages.svelte';
 	import { VERSION } from '#lib/version.ts';
 	import { checkInReminder, currentMonth } from '#lib/domain.ts';
 	import { loadPrefs, prefs, savePrefs } from '#lib/prefs.svelte.ts';
@@ -91,6 +92,8 @@
 		{@render children()}
 	</main>
 </div>
+
+<Messages undo={data.undo} />
 
 {#if !chrome.focus}
 	<nav class="dock print:hidden" aria-label="Hauptnavigation">

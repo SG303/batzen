@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { here } from '#lib/action.ts';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
@@ -38,6 +39,7 @@
 			error = '';
 			dirty = false;
 			await update({ reset: false });
+			notify(source ? 'Gespeichert' : 'Einkommen erfasst');
 			if (closeAfter) onclose();
 		};
 </script>
@@ -108,13 +110,11 @@
 		method="post"
 		action="?/deleteIncome"
 		id="delete-entry"
-		use:enhance={({ cancel }) => {
-			if (!confirm(`«${source.name}» mit dem ganzen Verlauf löschen?`)) cancel();
-			return async ({ update }) => {
+		use:enhance={() =>
+			async ({ update }) => {
 				await update();
 				onclose();
-			};
-		}}
+			}}
 	>
 		<input type="hidden" name="id" value={source.id} />
 	</form>

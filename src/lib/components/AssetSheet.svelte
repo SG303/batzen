@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { here } from '#lib/action.ts';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
@@ -45,6 +46,7 @@
 			error = '';
 			dirty = false;
 			await update({ reset: false });
+			notify(asset ? 'Gespeichert' : 'Anlage erfasst');
 			if (closeAfter) onclose();
 		};
 
@@ -152,13 +154,11 @@
 		method="post"
 		action="?/deleteAsset"
 		id="delete-entry"
-		use:enhance={({ cancel }) => {
-			if (!confirm(`«${asset.name}» mit dem ganzen Verlauf löschen? Wenn du das Konto nur aufgelöst hast, löse es stattdessen auf.`)) cancel();
-			return async ({ update }) => {
+		use:enhance={() =>
+			async ({ update }) => {
 				await update();
 				onclose();
-			};
-		}}
+			}}
 	>
 		<input type="hidden" name="id" value={asset.id} />
 	</form>

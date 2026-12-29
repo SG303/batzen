@@ -1,6 +1,7 @@
 import { fail, redirect, type ActionFailure } from '@sveltejs/kit';
 import * as repo from '#lib/server/repo.ts';
 import * as f from '#lib/server/forms.ts';
+import { undoable } from '#lib/server/undo.ts';
 import type { Actions } from './$types';
 
 /** Runs an action and turns validation errors into a form failure. */
@@ -35,9 +36,10 @@ export const actions: Actions = {
 			return { saved: true };
 		}),
 
-	deleteGoal: ({ request }) =>
+	deleteGoal: ({ request, locals }) =>
 		handle(request, (form) => {
-			repo.deleteGoal(f.id(form));
+			const id = f.id(form);
+			undoable(locals.user!.sessionId, repo.deletedLabel('goals', id), () => repo.deleteGoal(id));
 			return { deleted: true };
 		}),
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { chrome } from '#lib/chrome.svelte.ts';
 	import Head from '#lib/components/Head.svelte';
 	import PrivacyToggle from '#lib/components/PrivacyToggle.svelte';
@@ -424,7 +425,7 @@
 				<div class="gh"><h2>Einzahlungen und Markt</h2><span class="c">seit {monthLabel(paidIn[0].e.prompt!.since, true)}</span></div>
 				<PerformanceList rows={performance} />
 			{/if}
-			<form method="post" action="?/apply" use:enhance class="fm border-t border-rule">
+			<form method="post" action="?/apply" use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'redirect') notify('Check-in abgeschlossen'); }} class="fm border-t border-rule">
 				<input type="hidden" name="asOf" value={asOf} />
 				<input type="hidden" name="changes" value={payload} />
 				<input type="hidden" name="contributions" value={contributionsPayload} />

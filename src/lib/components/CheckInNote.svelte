@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { enhance } from '$app/forms';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash from '@lucide/svelte/icons/trash-2';
@@ -29,9 +30,10 @@
 			action="/check-in?/updateNote"
 			class="mt-2"
 			use:enhance={() =>
-				async ({ update }) => {
+				async ({ result, update }) => {
 					await update({ reset: false });
 					editing = false;
+					if (result.type === 'success') notify('Gespeichert');
 				}}
 		>
 			<input type="hidden" name="id" value={checkIn.id} />
@@ -52,9 +54,6 @@
 				<button
 					formaction="/check-in?/delete"
 					class="btn btn-danger"
-					onclick={(e) => {
-						if (!confirm('Check-in mit Snapshot und Notiz löschen? Die erfassten Beträge bleiben erhalten.')) e.preventDefault();
-					}}
 				>
 					<Trash size={16} strokeWidth={1.75} />Check-in löschen
 				</button>

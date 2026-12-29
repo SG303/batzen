@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
 		incomeMonthly,
@@ -144,15 +145,20 @@
 		return share < 100 ? `${base}, dein Anteil ${share} %` : base;
 	});
 
-	const submit: SubmitFunction = () => async ({ result, update }) => {
-		if (result.type === 'failure') {
-			error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
-			return;
-		}
-		error = '';
-		dirty = false;
-		await update({ reset: false });
-		onclose();
+	const submit: SubmitFunction = () => {
+		// Read before saving: afterwards this form may be gone
+		const message = change ? 'Gespeichert' : 'Änderung hinzugefügt';
+		return async ({ result, update }) => {
+			if (result.type === 'failure') {
+				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+				return;
+			}
+			error = '';
+			dirty = false;
+			await update({ reset: false });
+			notify(message);
+			onclose();
+		};
 	};
 
 	const added = $derived(change?.type === 'addItem' || change?.type === 'addIncome' ? change : null);

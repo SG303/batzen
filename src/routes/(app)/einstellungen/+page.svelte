@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { enhance } from '$app/forms';
 	import ArrowUp from '@lucide/svelte/icons/chevron-up';
 	import ArrowDown from '@lucide/svelte/icons/chevron-down';
@@ -62,7 +63,7 @@
 		<ul class="border-t border-rule">
 			{#each categories as c, i (c.id)}
 				<li class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center border-b border-rule py-1 max-sm:[&>form:first-child]:col-span-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
-					<form method="post" action="?/saveCategory" use:enhance={() => ({ update }) => update({ reset: false })} class="flex min-w-0 items-center">
+					<form method="post" action="?/saveCategory" use:enhance={() => async ({ result, update }) => { await update({ reset: false }); if (result.type === 'success') notify('Gespeichert'); }} class="flex min-w-0 items-center">
 						<input type="hidden" name="id" value={c.id} />
 						<details class="relative">
 							<summary class="ib -ml-3" aria-label="Farbe wählen">

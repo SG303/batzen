@@ -1,6 +1,7 @@
 import { fail, type ActionFailure } from '@sveltejs/kit';
 import * as repo from '#lib/server/repo.ts';
 import * as f from '#lib/server/forms.ts';
+import { undoable } from '#lib/server/undo.ts';
 import type { Actions } from './$types';
 
 /** Runs an action and turns validation errors into a form failure. */
@@ -57,9 +58,10 @@ export const actions: Actions = {
 			return { saved: true };
 		}),
 
-	deleteItem: ({ request }) =>
+	deleteItem: ({ request, locals }) =>
 		handle(request, (form) => {
-			repo.deleteItem(f.id(form));
+			const id = f.id(form);
+			undoable(locals.user!.sessionId, repo.deletedLabel('items', id), () => repo.deleteItem(id));
 			return { deleted: true };
 		}),
 
@@ -83,9 +85,10 @@ export const actions: Actions = {
 			return { saved: true };
 		}),
 
-	deleteVersion: ({ request }) =>
+	deleteVersion: ({ request, locals }) =>
 		handle(request, (form) => {
-			repo.deleteItemVersion(f.id(form));
+			const id = f.id(form);
+			undoable(locals.user!.sessionId, repo.deletedLabel('itemVersions', id), () => repo.deleteItemVersion(id));
 			return { saved: true };
 		}),
 
@@ -119,9 +122,10 @@ export const actions: Actions = {
 			return { saved: true };
 		}),
 
-	deleteIncome: ({ request }) =>
+	deleteIncome: ({ request, locals }) =>
 		handle(request, (form) => {
-			repo.deleteIncomeSource(f.id(form));
+			const id = f.id(form);
+			undoable(locals.user!.sessionId, repo.deletedLabel('incomeSources', id), () => repo.deleteIncomeSource(id));
 			return { deleted: true };
 		}),
 
@@ -142,9 +146,10 @@ export const actions: Actions = {
 			return { saved: true };
 		}),
 
-	deleteIncomeVersion: ({ request }) =>
+	deleteIncomeVersion: ({ request, locals }) =>
 		handle(request, (form) => {
-			repo.deleteIncomeVersion(f.id(form));
+			const id = f.id(form);
+			undoable(locals.user!.sessionId, repo.deletedLabel('incomeVersions', id), () => repo.deleteIncomeVersion(id));
 			return { saved: true };
 		})
 };

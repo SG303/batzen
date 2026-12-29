@@ -704,6 +704,52 @@
 		box-shadow: var(--shadow);
 	}
 
+	/* Short messages, above the tab bar or the save bar on the phone */
+	.msgs {
+		position: fixed;
+		inset: auto var(--gutter) calc(5.75rem + env(safe-area-inset-bottom, 0px));
+		z-index: 40;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 0.75rem;
+		width: fit-content;
+		max-width: calc(100% - 2 * var(--gutter));
+		margin-inline: auto;
+		padding: 0.35rem 0.5rem 0.35rem 1rem;
+		border: 1px solid var(--line-strong);
+		border-radius: var(--radius-m);
+		background: var(--surface);
+		box-shadow: var(--shadow);
+	}
+	.msgs > [role='status'] {
+		flex: 1 1 auto;
+		padding-block: 0.4rem;
+		overflow-wrap: anywhere;
+		font-weight: 500;
+	}
+	.msgs .ib {
+		margin-left: auto;
+	}
+	/* Focused rows scroll out from under the bars at the bottom */
+	@media (max-width: 899px) {
+		html {
+			scroll-padding-bottom: 6rem;
+		}
+		html:has(.msgs .btn) {
+			scroll-padding-bottom: 13rem;
+		}
+	}
+	/* Room to scroll the last rows out from under the offer to undo, which stays */
+	.app:has(~ .msgs .btn) {
+		padding-bottom: calc(13rem + env(safe-area-inset-bottom, 0px));
+	}
+	.msgs:not(:has(span)) {
+		/* Stays in the page, so screen readers notice the next message */
+		clip-path: inset(50%);
+		pointer-events: none;
+	}
+
 	/* Details: their own page without tab bar on the phone, a panel on the PC */
 	@media (max-width: 899px) {
 		.spl.open > .mainp,
@@ -765,6 +811,16 @@
 		.phone,
 		.dock {
 			display: none !important;
+		}
+		.msgs {
+			bottom: 1.5rem;
+		}
+		.app:has(~ .msgs .btn) {
+			padding-bottom: 0;
+		}
+		.app:has(~ .msgs .btn) .mainp {
+			padding-bottom: 5rem;
+			scroll-padding-bottom: 5rem;
 		}
 		.app {
 			display: grid;

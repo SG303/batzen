@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
 import { db, schema } from './db';
-import { buildSnapshot, contributionPrompts, withContributions, type Snapshot } from '#lib/domain.ts';
+import { dropAllUndo } from './undo';
+import { buildSnapshot, contributionPrompts, monthLabel, withContributions, type Snapshot } from '#lib/domain.ts';
 import type {
 	AssetType,
 	AssetVersion,
@@ -390,9 +391,23 @@ export function deleteCheckIn(id: number) {
 	db.delete(checkIns).where(eq(checkIns.id, id)).run();
 }
 
+/** What the message after a deletion says; read before the entry is gone. */
+export function deletedLabel(
+	table: 'items' | 'itemVersions' | 'incomeSources' | 'incomeVersions' | 'assets' | 'assetVersions' | 'goals' | 'scenarios' | 'categories' | 'checkIns',
+	id: number
+): string {
+	const target = schema[table];
+	const row = db.select().from(target).where(eq(target.id, id)).get() as { name?: string; from?: Month; asOf?: Month } | undefined;
+	if (row?.name) return `«${row.name}» gelöscht`;
+	if (row?.from) return `Eintrag ab ${monthLabel(row.from)} gelöscht`;
+	if (row?.asOf) return `Check-in ${monthLabel(row.asOf)} gelöscht`;
+	return 'Gelöscht';
+}
+
 // Whole database
 
 export function resetAll() {
+	dropAllUndo();
 	db.transaction((tx) => {
 		tx.delete(checkIns).run();
 		tx.delete(goals).run();

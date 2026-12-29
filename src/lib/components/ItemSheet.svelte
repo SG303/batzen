@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { here } from '#lib/action.ts';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
@@ -65,6 +66,7 @@
 			touched = false;
 			savedKind = kind;
 			await update({ reset: false });
+			notify(item ? 'Gespeichert' : 'Posten erfasst');
 			if (closeAfter) onclose();
 		};
 
@@ -162,13 +164,11 @@
 		method="post"
 		action="?/deleteItem"
 		id="delete-entry"
-		use:enhance={({ cancel }) => {
-			if (!confirm(`«${item.name}» mit dem ganzen Verlauf löschen? Wenn du den Posten nur nicht mehr hast, kündige ihn stattdessen.`)) cancel();
-			return async ({ update }) => {
+		use:enhance={() =>
+			async ({ update }) => {
 				await update();
 				onclose();
-			};
-		}}
+			}}
 	>
 		<input type="hidden" name="id" value={item.id} />
 	</form>

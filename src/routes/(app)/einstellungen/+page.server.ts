@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import {
 	deleteCategory,
+	deletedLabel,
 	ensureCategories,
 	moveCategory,
 	resetAll,
@@ -8,6 +9,7 @@ import {
 } from '#lib/server/repo.ts';
 import { loadSample } from '#lib/server/sample.ts';
 import { parseExport, restoreData, RestoreError } from '#lib/server/restore.ts';
+import { dropUndo, undoable } from '#lib/server/undo.ts';
 import { backupStatus, runBackup } from '#lib/server/backup.ts';
 import {
 	checkPassword,
@@ -28,7 +30,10 @@ export const load: PageServerLoad = () => ({ users: listUsers(), backup: backupS
 
 export const actions: Actions = {
 	logout: ({ locals, cookies, request }) => {
-		if (locals.user) deleteSession(locals.user.sessionId);
+		if (locals.user) {
+			dropUndo(locals.user.sessionId);
+			deleteSession(locals.user.sessionId);
+		}
 		clearSessionCookie(cookies, request);
 		redirect(303, '/anmelden');
 	},
@@ -120,9 +125,9 @@ export const actions: Actions = {
 		if (!name) return fail(400, { category: 'Gib der Kategorie einen Namen.' });
 		saveCategory({ id, name, color: color >= 1 && color <= 8 ? color : 1 });
 	},
-	deleteCategory: async ({ request }) => {
-		const form = await request.formData();
-		if (!deleteCategory(Number(form.get('id')))) {
+	deleteCategory: async ({ request, locals }) => {
+		const id = Number((await request.formData()).get('id'));
+		if (!undoable(locals.user!.sessionId, deletedLabel('categories', id), () => deleteCategory(id))) {
 			return fail(400, {
 				category: 'Diese Kategorie wird noch von Posten oder einem Szenario verwendet. Ändere diese zuerst.'
 			});

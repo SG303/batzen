@@ -2,6 +2,7 @@ import { error, fail, redirect, type ActionFailure } from '@sveltejs/kit';
 import type { ScenarioChange } from '#lib/domain.ts';
 import * as repo from '#lib/server/repo.ts';
 import * as f from '#lib/server/forms.ts';
+import { undoable } from '#lib/server/undo.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params }) => {
@@ -68,10 +69,12 @@ export const actions: Actions = {
 			return { saved: true };
 		}),
 
-	deleteChange: ({ request, params }) =>
+	deleteChange: ({ request, params, locals }) =>
 		handle(request, params, (form, id) => {
 			const index = Number(form.get('index'));
-			repo.setScenarioChanges(id, repo.getScenario(id)!.changes.filter((_, i) => i !== index));
+			undoable(locals.user!.sessionId, 'Änderung entfernt', () =>
+				repo.setScenarioChanges(id, repo.getScenario(id)!.changes.filter((_, i) => i !== index))
+			);
 			return { saved: true };
 		}),
 
@@ -83,8 +86,10 @@ export const actions: Actions = {
 		redirect(303, `/planen/${result}`);
 	},
 
-	deleteScenario: async ({ request, params }) => {
-		const result = await handle(request, params, (_, id) => repo.deleteScenario(id));
+	deleteScenario: async ({ request, params, locals }) => {
+		const result = await handle(request, params, (_, id) =>
+			undoable(locals.user!.sessionId, repo.deletedLabel('scenarios', id), () => repo.deleteScenario(id))
+		);
 		if (result) return result;
 		redirect(303, '/planen');
 	}

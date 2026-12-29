@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { addMonths, currentMonth, lastVersionUpTo, type Asset, type Goal } from '#lib/domain.ts';
@@ -24,15 +25,20 @@
 		assets.filter((a) => !lastVersionUpTo(a.versions, today)?.ended || a.id === goal?.assetId)
 	);
 
-	const submit: SubmitFunction = () => async ({ result, update }) => {
-		if (result.type === 'failure') {
-			error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
-			return;
-		}
-		error = '';
-		dirty = false;
-		await update({ reset: false });
-		onclose();
+	const submit: SubmitFunction = () => {
+		// Read before saving: afterwards this form may be gone
+		const message = goal ? 'Gespeichert' : 'Ziel erfasst';
+		return async ({ result, update }) => {
+			if (result.type === 'failure') {
+				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+				return;
+			}
+			error = '';
+			dirty = false;
+			await update({ reset: false });
+			notify(message);
+			onclose();
+		};
 	};
 </script>
 
@@ -88,13 +94,11 @@
 		method="post"
 		action="/planen?/deleteGoal"
 		id="delete-entry"
-		use:enhance={({ cancel }) => {
-			if (!confirm(`Ziel «${goal.name}» löschen?`)) cancel();
-			return async ({ update }) => {
+		use:enhance={() =>
+			async ({ update }) => {
 				await update();
 				onclose();
-			};
-		}}
+			}}
 	>
 		<input type="hidden" name="id" value={goal.id} />
 	</form>

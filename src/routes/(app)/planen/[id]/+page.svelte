@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { guardUnsaved } from '#lib/unsaved.ts';
@@ -193,9 +194,7 @@
 					method="post"
 					action="?/deleteScenario"
 					class="ml-auto"
-					use:enhance={({ cancel }) => {
-						if (!confirm(`Szenario «${scenario.name}» löschen? Dein Budget bleibt, wie es ist.`)) cancel();
-					}}
+					use:enhance
 				>
 					<button class="btn btn-danger"><Trash size={16} strokeWidth={1.75} />Szenario löschen</button>
 				</form>
@@ -229,6 +228,7 @@
 					}
 					renameError = '';
 					await update({ reset: false });
+					notify('Gespeichert');
 					close();
 				}}
 			>
