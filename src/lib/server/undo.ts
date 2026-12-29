@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import type { Message } from '#lib/i18n/index.ts';
 import { db, schema } from './db';
@@ -32,8 +33,8 @@ interface Deletion {
 	removed: { table: Name; row: Row }[];
 	/** Rows that stayed but lost something, such as a link: the changed columns before and after */
 	changed: { table: Name; id: number; before: Partial<Row>; after: Partial<Row> }[];
-	/** The last category is gone, so the app created the default ones */
-	emptiedCategories: boolean;
+	/** Expected rows after deleting the last category, initially empty */
+	replacementCategories?: Map<number, Row>;
 	timer: NodeJS.Timeout;
 }
 
@@ -73,7 +74,7 @@ export function undoable<T>(sessionId: string, label: Message, run: () => T): T 
 		label,
 		removed,
 		changed,
-		emptiedCategories: removed.some((r) => r.table === 'categories') && !read('categories').size,
+		replacementCategories: removed.some((r) => r.table === 'categories') && !read('categories').size ? new Map() : undefined,
 		timer: setTimeout(() => deletions.delete(sessionId), KEEP_FOR).unref()
 	});
 	return result;
@@ -90,6 +91,24 @@ const isRunning = (sessionId: string) =>
 
 class Conflict extends Error {}
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Remember only the first set of defaults created after each deletion, including their IDs. */
+export function rememberDefaultCategories() {
+	for (const deletion of deletions.values()) {
+		if (deletion.replacementCategories?.size === 0) deletion.replacementCategories = read('categories');
+	}
+}
+
+/** Items added in scenarios whose category does not exist: the JSON has no foreign key that would fail */
+const lostScenarioCategories = (tx: Transaction) =>
+	tx.get<{ count: number }>(sql`
+		select count(*) as count
+		from scenarios, json_each(case when json_valid(changes) then changes else '[]' end) as change
+		where change.value ->> 'type' = 'addItem'
+			and change.value ->> 'categoryId' not in (select id from categories)
+	`)!.count;
+
 /**
  * Puts everything back exactly as it was. `gone`: there is nothing to take back any more; `conflict`:
  * something it belongs to has changed since, then nothing is written.
@@ -101,7 +120,11 @@ export function undo(sessionId: string, token: string): 'restored' | 'gone' | 'c
 	dropUndo(owner);
 	try {
 		db.transaction((tx) => {
-			if (deletion.emptiedCategories) tx.delete(schema.categories).run();
+			const lost = lostScenarioCategories(tx);
+			if (deletion.replacementCategories) {
+				if (!isDeepStrictEqual(read('categories'), deletion.replacementCategories)) throw new Conflict();
+				tx.delete(schema.categories).run();
+			}
 			for (const { table, row } of deletion.removed) {
 				if (table === 'categories') {
 					// Categories moved in the meantime are numbered without a gap: make room again
@@ -119,6 +142,7 @@ export function undo(sessionId: string, token: string): 'restored' | 'gone' | 'c
 				if (!now || Object.keys(after).some((key) => now[key] !== after[key])) throw new Conflict();
 				tx.update(target).set(before as never).where(eq(target.id, id)).run();
 			}
+			if (lostScenarioCategories(tx) > lost) throw new Conflict();
 		});
 		return 'restored';
 	} catch (e) {
