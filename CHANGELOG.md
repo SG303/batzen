@@ -6,6 +6,7 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ### Added
 
+- `/api/health` for monitoring: answers without a login with the status and the version, and with 503 when the database does not respond. The container health check uses it. Nothing to change on the server.
 - `HOST_PORT` in `.env` sets the port on the server (default 3000, as before).
 
 ### Security
