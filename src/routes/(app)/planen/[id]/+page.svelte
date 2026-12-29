@@ -2,26 +2,23 @@
 	import { notify } from '#lib/messages.svelte.ts';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { here } from '#lib/action.ts';
 	import { confirmDiscard, guardUnsaved } from '#lib/unsaved.ts';
 	import { enhance } from '$app/forms';
-	import Copy from '@lucide/svelte/icons/copy';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Trash from '@lucide/svelte/icons/trash-2';
 	import {
 		compareScenario,
 		currentMonth,
 		intervalLabel,
-		monthLabel,
 		savingsRate,
 		type ScenarioChange,
 		type ScenarioEffect
 	} from '#lib/domain.ts';
 	import { chf, chfDelta, chfExact, decimal } from '#lib/money.ts';
-	import { forPeriod, periodSuffix, prefs } from '#lib/prefs.svelte.ts';
+	import { forPeriod, prefs } from '#lib/prefs.svelte.ts';
 	import Lohnband from '#lib/components/Lohnband.svelte';
-	import Segmented from '#lib/components/Segmented.svelte';
+	import PeriodSwitch from '#lib/components/PeriodSwitch.svelte';
+	import Topic from '#lib/components/Topic.svelte';
 	import Head from '#lib/components/Head.svelte';
 	import Detail from '#lib/components/Detail.svelte';
 	import ScenarioChangeSheet from '#lib/components/ScenarioChangeSheet.svelte';
@@ -68,7 +65,7 @@
 		() => (sheetDirty = false)
 	);
 
-	/** For buttons beside an open change that lead away from it: asks before anything is written */
+	/** Copying leads away from an open change: ask before anything is written */
 	function mayLeave(cancel: () => void) {
 		if (!sheetDirty) return;
 		if (confirmDiscard()) sheetDirty = false;
@@ -91,54 +88,78 @@
 
 <svelte:head><title>{scenario.name} · Planen · Batzen</title></svelte:head>
 
-<Head title={scenario.name} back="/planen" backLabel="Planen">
-	<a href="{base}?umbenennen" class="ib" aria-label="Szenario umbenennen" title="Umbenennen" data-sveltekit-reset="false"><Pencil size={17} strokeWidth={1.75} /></a>
-</Head>
-
-<div class="tb">
-	<p class="read soft min-w-0 flex-1 basis-52">{scenario.note ?? ''}</p>
-	<Segmented
-		label="Zeitraum"
-		options={[
-			{ value: 'month', label: 'Monat' },
-			{ value: 'year', label: 'Jahr' }
-		]}
-		bind:value={prefs.period}
-	/>
-</div>
+{#snippet removeChange(index: number)}
+	<form
+		method="post"
+		action="?/deleteChange"
+		use:enhance={() =>
+			async ({ update }) => {
+				sheetDirty = false;
+				await update({ reset: false });
+			}}
+	>
+		<input type="hidden" name="index" value={index} />
+		<button class="textbtn del">Änderung entfernen</button>
+	</form>
+{/snippet}
 
 <div class="spl" class:open={change !== null || renameOpen}>
-	<div class="mainp">
-		<section class="top1 border-t border-rule md:border-t-0" aria-label="Was frei bleibt">
-			<div>
-				{#if c.scenario.free >= 0}
-					<p class="hero"><span class="text-accent">{chf(forPeriod(c.scenario.free))}</span><small>frei</small></p>
-				{:else}
-					<p class="hero"><span class="text-critical">{chf(forPeriod(-c.scenario.free))}</span><small>zu viel</small></p>
-				{/if}
-				<p class="meta mt-2">
-					{#if !scenario.changes.length}
-						Noch keine Änderungen, gleich wie heute.
-					{:else}
-						CHF {periodSuffix()}, heute {chf(forPeriod(c.actual.free))}, Differenz {chfDelta(forPeriod(c.scenario.free - c.actual.free))}
-					{/if}
-				</p>
+	<div class="mainp"><div class="page">
+		<Head title={scenario.name} back="/planen" backLabel="Planen">
+			<a href="{base}?umbenennen" class="ib" aria-label="Szenario umbenennen" title="Umbenennen" data-sveltekit-reset="false"><Pencil size={18} strokeWidth={1.75} /></a>
+		</Head>
+		{#if scenario.note}<p class="read soft mt-1">{scenario.note}</p>{/if}
+
+		<section class="mt-10 md:mt-16" aria-label="Was frei bleibt">
+			<div class="fit"><p class="big" style="--n: {chf(forPeriod(Math.abs(c.scenario.free))).length + 1}">
+				{#if c.scenario.free >= 0}<span class="text-accent">{chf(forPeriod(c.scenario.free))}</span><small>frei</small>
+				{:else}<span class="text-critical">{chf(forPeriod(-c.scenario.free))}</span><small>zu viel</small>{/if}
+			</p></div>
+			<div class="mt-3 flex flex-wrap items-baseline gap-x-5">
+				<span class="soft">
+					{scenario.changes.length ? `heute ${chf(forPeriod(c.actual.free))}, ${chfDelta(forPeriod(c.scenario.free - c.actual.free))}` : 'noch keine Änderungen, gleich wie heute'}
+				</span>
+				<PeriodSwitch />
 			</div>
 			{#if scale > 0}
-				<div>
-					<p class="label font-semibold text-ink!">Mit diesem Szenario</p>
-					<Lohnband income={c.scenario.income.counted} categories={c.scenario.categories} {scale} />
-				</div>
-				<div>
-					<p class="label">Heute, {monthLabel(today)}</p>
-					<Lohnband income={c.actual.income.counted} categories={c.actual.categories} {scale} />
+				<div class="mt-9 grid gap-5 md:mt-12">
+					<div>
+						<p class="label">Mit diesem Szenario</p>
+						<Lohnband income={c.scenario.income.counted} categories={c.scenario.categories} {scale} />
+					</div>
+					<div>
+						<p class="label">Heute</p>
+						<Lohnband income={c.actual.income.counted} categories={c.actual.categories} {scale} />
+					</div>
 				</div>
 			{/if}
 		</section>
 
-		<section aria-labelledby="compare">
-			<div class="gh"><h2 id="compare">Im Vergleich</h2><span class="c">CHF {prefs.period === 'year' ? 'pro Jahr' : 'pro Monat'}</span></div>
-			<table class="tbl dense num">
+		<section class="mt-10 md:mt-14" aria-labelledby="changes">
+			<h2 id="changes" class="mb-2">Änderungen</h2>
+			<ul>
+				{#each c.effects as e, i (i)}
+					<li>
+						{#if e.name === null}
+							<div class="line">
+								<span class="k">Gelöschter Eintrag<small>{label(e.change)}, gibt es nicht mehr</small></span>
+								{@render removeChange(i)}
+							</div>
+						{:else}
+							<a href="{base}?aenderung={i}" class="line" class:on={editIndex === i} aria-current={editIndex === i ? 'true' : undefined} data-sveltekit-reset="false">
+								<span class="k">{e.name}<small>{e.active ? describe(e) : 'im Moment nicht aktiv, ohne Wirkung'}</small></span>
+								<span class="v num {e.active ? '' : 'soft'}">{chfDelta(forPeriod(onFree(e)))}</span>
+							</a>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+			<a href="{base}?aenderung=neu" class="btn mt-3 {change === null && !renameOpen ? 'btn-primary' : ''}" data-sveltekit-reset="false"><Plus size={18} strokeWidth={1.75} />Änderung hinzufügen</a>
+		</section>
+
+		<div class="mt-8">
+			<Topic title="Im Vergleich" answer="Zeile für Zeile">
+			<table class="tbl num">
 				<thead><tr><th><span class="sr-only">Zeile</span></th><th>Heute</th><th>Szenario</th><th>Differenz</th></tr></thead>
 				<tbody>
 					{#each rows as r (r.label)}
@@ -164,62 +185,25 @@
 						<td></td>
 					</tr>
 				</tbody>
-			</table>
-			<p class="meta px-(--gutter) py-3">Notgroschen: heutiges Geld auf Konten geteilt durch die Ausgaben.</p>
-		</section>
+			</table>				<p class="meta mt-3">CHF {prefs.period === 'year' ? 'im Jahr' : 'im Monat'}. Notgroschen: heutiges Geld auf Konten geteilt durch die Ausgaben.</p>
+			</Topic>
+		</div>
 
-		<section aria-labelledby="changes">
-			<div class="gh"><h2 id="changes">Änderungen <span class="c">{c.effects.length || ''}</span></h2><span class="c">Wirkung auf frei</span></div>
-			<ul>
-				{#each c.effects as e, i (i)}
-					<li class="flex items-center border-b border-rule pr-2">
-						<svelte:element
-							this={e.name === null ? 'div' : 'a'}
-							href={e.name === null ? undefined : `${base}?aenderung=${i}`}
-							data-sveltekit-reset="false"
-							class="row min-w-0 flex-1 border-b-0!"
-							class:on={editIndex === i}
-						>
-							<span class="n">{e.name ?? 'Gelöschter Eintrag'}</span>
-							<span class="m">
-								{label(e.change)}, {e.active ? describe(e) : e.name === null ? 'gibt es nicht mehr' : 'im Moment nicht aktiv, ohne Wirkung'}
-							</span>
-							<span class="a num {e.active ? '' : 'soft'}">{chfDelta(forPeriod(onFree(e)))}</span>
-						</svelte:element>
-						<form method="post" action={change === 'neu' ? here('deleteChange') : '?/deleteChange'} use:enhance={({ cancel }) => {
-							// A new change stays open. An open one closes, because the changes after it move up
-							if (change !== 'neu' && editIndex !== i) mayLeave(cancel);
-							return async ({ update }) => {
-								if (change !== 'neu') sheetDirty = false;
-								await update({ reset: false });
-							};
-						}}>
-							<input type="hidden" name="index" value={i} />
-							<button class="ib hover:text-critical" aria-label="Änderung an {e.name ?? 'gelöschtem Eintrag'} entfernen"><Trash size={16} strokeWidth={1.75} /></button>
-						</form>
-					</li>
-				{/each}
-			</ul>
-			<div class="fa sec">
-				<a href="{base}?aenderung=neu" class="btn {change === null && !renameOpen ? 'btn-primary' : ''}" data-sveltekit-reset="false"><Plus size={18} strokeWidth={1.75} />Änderung hinzufügen</a>
-				<form method="post" action="?/copyScenario" use:enhance={({ cancel }) => mayLeave(cancel)}>
-					<button class="btn"><Copy size={16} strokeWidth={1.75} />Kopieren</button>
-				</form>
-				<form
-					method="post"
-					action="?/deleteScenario"
-					class="ml-auto"
-					use:enhance={() =>
-						async ({ result, update }) => {
-							if (result.type === 'redirect') sheetDirty = false;
-							await update();
-						}}
-				>
-					<button class="btn btn-danger"><Trash size={16} strokeWidth={1.75} />Szenario löschen</button>
-				</form>
-			</div>
-		</section>
-	</div>
+		<div class="fa mt-6">
+			<form method="post" action="?/copyScenario" use:enhance={({ cancel }) => mayLeave(cancel)}><button class="textbtn">Szenario kopieren</button></form>
+			<form
+				method="post"
+				action="?/deleteScenario"
+				use:enhance={() =>
+					async ({ result, update }) => {
+						if (result.type === 'redirect') sheetDirty = false;
+						await update();
+					}}
+			>
+				<button class="textbtn del">Szenario löschen</button>
+			</form>
+		</div>
+	</div></div>
 
 	{#if change !== null}
 		{#key change}
@@ -232,6 +216,7 @@
 					onclose={done}
 					bind:dirty={sheetDirty}
 				/>
+				{#if editIndex !== null}<div class="mt-6">{@render removeChange(editIndex)}</div>{/if}
 			</Detail>
 		{/key}
 	{:else if renameOpen}
@@ -264,7 +249,7 @@
 				{#if renameError}<p class="err" role="alert">{renameError}</p>{/if}
 				<div class="fa bar">
 					<button class="btn btn-primary">Speichern</button>
-					<button type="button" class="btn" onclick={done}>Abbrechen</button>
+					<button type="button" class="textbtn" onclick={done}>Abbrechen</button>
 				</div>
 			</form>
 		</Detail>

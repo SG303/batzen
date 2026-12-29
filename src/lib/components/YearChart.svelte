@@ -123,8 +123,8 @@
 			style="left: clamp(120px, {tip.x}px, calc(100% - 120px)); top: {tip.y - 10}px"
 			role="tooltip"
 		>
-			<div class="text-[1rem] font-semibold">CHF {chf(forPeriod(tip.value))} <span class="font-normal text-ink-2 text-[0.8125rem]">{periodSuffix()}</span></div>
-			<div class="flex items-center gap-2 text-[0.8125rem] text-ink-2">
+			<div class="font-semibold">CHF {chf(forPeriod(tip.value))} <span class="font-normal meta">{periodSuffix()}</span></div>
+			<div class="flex items-center gap-2 meta">
 				<span class="h-[2px] w-3 rounded-full" style="background: {tip.color ?? 'var(--ink)'}"></span>
 				{tip.title}
 			</div>

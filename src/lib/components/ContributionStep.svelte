@@ -58,7 +58,7 @@
 		</p>
 	</div>
 	{#if paid !== null}
-		<p class="num border-t border-rule pt-3">
+		<p class="num">
 			Saldo {chfDelta(change)}, davon Markt <span class="font-semibold">{chfDelta(change - paid)}</span>
 		</p>
 	{/if}

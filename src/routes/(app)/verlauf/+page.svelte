@@ -4,8 +4,8 @@
 	import { chf, chfDelta, decimal } from '#lib/money.ts';
 	import { forPeriod, prefs } from '#lib/prefs.svelte.ts';
 	import Head from '#lib/components/Head.svelte';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Segmented from '#lib/components/Segmented.svelte';
+	import PeriodSwitch from '#lib/components/PeriodSwitch.svelte';
+	import Topic from '#lib/components/Topic.svelte';
 	import YearChart from '#lib/components/YearChart.svelte';
 	import type { PageProps } from './$types';
 
@@ -47,44 +47,59 @@
 				spending: (s.spending / base.spending) * 100
 			}));
 	});
+
+	const signed = (v: number) => `${v >= 0 ? '+' : '−'}${decimal(Math.abs(v))} %`;
+	const last = $derived(creep.at(-1));
+	const headline = $derived.by(() => {
+		if (creep.length < 2 || !last) return 'Deine Zahlen über die Jahre';
+		if (last.spending > last.income + 2) return `Seit ${creep[0].year} wachsen deine Ausgaben schneller als dein Einkommen.`;
+		if (last.spending < last.income - 2) return `Seit ${creep[0].year} wächst dein Einkommen schneller als deine Ausgaben.`;
+		return `Seit ${creep[0].year} wachsen Einkommen und Ausgaben etwa im gleichen Takt.`;
+	});
+	const lastRate = $derived(withData.length ? savingsRate(withData[withData.length - 1]) : null);
 </script>
 
 <svelte:head><title>Verlauf · Batzen</title></svelte:head>
 
-<Head title="Verlauf" />
-{#if withData.length === 0}
-	<div class="spl"><div class="mainp"><div class="empty">
-		<p class="read soft">Noch keine Zahlen erfasst. Sobald du Posten und Einkommen hast, siehst du hier, wie sie sich über die Jahre entwickeln.</p>
-		<a href="/posten?neu=1" class="btn btn-primary">Ersten Posten erfassen</a>
-	</div></div></div>
-{:else}
-	<div class="tb">
-		<p class="meta min-w-0 flex-1">Durchschnitt je Jahr, dein Anteil</p>
-		<Segmented
-			label="Zeitraum"
-			options={[
-				{ value: 'month', label: 'Monat' },
-				{ value: 'year', label: 'Jahr' }
-			]}
-			bind:value={prefs.period}
-		/>
-	</div>
+<div class="spl"><div class="mainp"><div class="page">
+	<Head title="Verlauf" />
+	{#if withData.length === 0}
+		<section class="mt-[10vh] grid justify-items-start gap-5">
+			<p class="lead">Noch keine Zahlen</p>
+			<p class="read soft">Sobald du Posten und Einkommen hast, siehst du hier, wie sie sich über die Jahre entwickeln.</p>
+			<a href="/posten?neu=1" class="btn btn-primary">Ersten Posten erfassen</a>
+		</section>
+	{:else}
+		<section class="mt-8 md:mt-14" aria-labelledby="creep">
+			<h2 id="creep" class="lead">{headline}</h2>
+			{#if creep.length > 1 && last}
+				<dl class="figs mt-6">
+					<div><dt>Einkommen</dt><dd>{signed(last.income - 100)}</dd></div>
+					<div><dt>Ausgaben</dt><dd>{signed(last.spending - 100)}</dd></div>
+				</dl>
+				{#if last.spending > last.income + 2}
+					<p class="read soft mt-4">Ein Teil jeder Lohnerhöhung verschwindet so wieder.</p>
+				{:else if last.spending < last.income - 2}
+					<p class="read soft mt-4">Das schafft Spielraum.</p>
+				{/if}
+			{/if}
+		</section>
 
-	<div class="spl">
-		<div class="mainp">
-			<section class="sec border-t border-rule md:border-t-0" aria-label="Diagramm">
-				<YearChart years={withData} />
-				<ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 meta" aria-label="Legende">
-					<li class="flex items-center gap-1.5"><span class="h-[2px] w-3.5 bg-ink"></span>Einkommen</li>
-					{#each usedCategories as c (c.id)}
-						<li class="flex items-center gap-1.5"><span class="swatch" style="background: {catColor(c.color)}"></span>{c.name}</li>
-					{/each}
-				</ul>
-			</section>
+		<section class="mt-10 md:mt-14" aria-label="Diagramm">
+			<PeriodSwitch />
+			<div class="mt-3"><YearChart years={withData} /></div>
+			<ul class="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 meta" aria-label="Legende">
+				<li class="flex items-center gap-2"><span class="h-[2px] w-3.5 bg-ink"></span>Einkommen</li>
+				{#each usedCategories as c (c.id)}
+					<li class="flex items-center gap-2"><span class="swatch size-2.5!" style="background: {catColor(c.color)}"></span>{c.name}</li>
+				{/each}
+			</ul>
+		</section>
 
-			<section aria-labelledby="table">
-				<div class="gh"><h2 id="table">Zahlen pro Jahr</h2><span class="c">CHF {prefs.period === 'year' ? 'pro Jahr' : 'pro Monat'}</span></div>
-				<table class="tbl dense num">
+		<div class="mt-8">
+			<Topic group="history" title="Zahlen pro Jahr" answer={lastRate ? `Sparquote ${withData[withData.length - 1].year}: ${decimal(lastRate.total)} %` : ''}>
+				<p class="soft mb-2">CHF {prefs.period === 'year' ? 'im Jahr' : 'im Monat'}, Änderungen unter dem Jahr sind anteilig eingerechnet</p>
+				<table class="tbl num">
 					<thead><tr><th><span class="sr-only">Zeile</span></th>{#each withData as s (s.year)}<th>{s.year}</th>{/each}</tr></thead>
 					<tbody>
 						{#each rows as r (r.label)}
@@ -93,7 +108,7 @@
 								{#each withData as s, i (s.year)}
 									<td>
 										{chf(forPeriod(r.get(s)))}
-										{#if i > 0}<span class="soft block text-[0.6875rem] font-normal">{chfDelta(forPeriod(r.get(s) - r.get(withData[i - 1])))}</span>{/if}
+										{#if i > 0}<span class="soft block text-[length:var(--text-xs)] font-normal">{chfDelta(forPeriod(r.get(s) - r.get(withData[i - 1])))}</span>{/if}
 									</td>
 								{/each}
 							</tr>
@@ -107,52 +122,25 @@
 								{/each}
 							</tr>
 						{/each}
-					</tbody>
-				</table>
-				<div class="gh"><h3>Nach Kategorie</h3><span class="c">dein Anteil</span></div>
-				<table class="tbl dense num" aria-label="Nach Kategorie, dein Anteil">
-					<thead class="sr-only"><tr><th>Kategorie</th>{#each withData as s (s.year)}<th>{s.year}</th>{/each}</tr></thead>
+					</tbody>				</table>
+			</Topic>
+			<Topic group="history" title="Nach Kategorie" answer="dein Anteil">
+				<table class="tbl num" aria-label="Nach Kategorie, dein Anteil">
+					<thead><tr><th>CHF {prefs.period === 'year' ? 'im Jahr' : 'im Monat'}</th>{#each withData as s (s.year)}<th>{s.year}</th>{/each}</tr></thead>
 					<tbody>
 						{#each usedCategories as c (c.id)}
 							<tr>
-								<th scope="row"><span class="mr-2 swatch" style="background: {catColor(c.color)}"></span>{c.name}</th>
+								<th scope="row"><span class="mr-2 swatch size-2.5!" style="background: {catColor(c.color)}"></span>{c.name}</th>
 								{#each withData as s (s.year)}<td>{chf(forPeriod(catValue(s, c.id)))}</td>{/each}
 							</tr>
 						{/each}
-					</tbody>
-				</table>
-			</section>
+					</tbody>				</table>
+			</Topic>
+			<Topic group="history" title="Jahresrückblick" answer="zum Drucken">
+				{#each [...withData].reverse() as s (s.year)}
+					<a href="/verlauf/{s.year}" class="line"><span class="k">{s.year}</span></a>
+				{/each}
+			</Topic>
 		</div>
-
-		<div class="pane">
-			{#if creep.length > 1}
-				{@const last = creep[creep.length - 1]}
-				<section aria-labelledby="creep">
-					<div class="gh"><h2 id="creep">Lifestyle-Check</h2><span class="c">seit {creep[0].year}</span></div>
-					<dl class="kv pb-0!">
-						<div><dt>Einkommen</dt><dd>{last.income >= 100 ? '+' : '−'}{decimal(Math.abs(last.income - 100))} %</dd></div>
-						<div><dt>Ausgaben</dt><dd>{last.spending >= 100 ? '+' : '−'}{decimal(Math.abs(last.spending - 100))} %</dd></div>
-					</dl>
-					<p class="read soft px-(--gutter) pt-1 pb-4">
-						{#if last.spending > last.income + 2}
-							Die Ausgaben wachsen schneller. Ein Teil jeder Lohnerhöhung verschwindet so wieder.
-						{:else if last.spending < last.income - 2}
-							Du hältst die Ausgaben unter dem Einkommenswachstum. Das schafft Spielraum.
-						{:else}
-							Beides wächst etwa im gleichen Takt.
-						{/if}
-					</p>
-				</section>
-			{/if}
-			<section aria-labelledby="reviews">
-				<div class="gh"><h2 id="reviews">Jahresrückblick</h2></div>
-				<p class="meta border-b border-rule px-(--gutter) py-3">Ein Jahr auf einer Seite, zum Drucken oder als PDF.</p>
-				<ul>
-					{#each [...withData].reverse() as s (s.year)}
-						<li><a href="/verlauf/{s.year}" class="row"><span class="n">{s.year}</span><ChevronRight size={16} class="soft a" /></a></li>
-					{/each}
-				</ul>
-			</section>
-		</div>
-	</div>
-{/if}
+	{/if}
+</div></div></div>

@@ -4,10 +4,10 @@
 	import ArrowUp from '@lucide/svelte/icons/chevron-up';
 	import ArrowDown from '@lucide/svelte/icons/chevron-down';
 	import Trash from '@lucide/svelte/icons/trash-2';
-	import LogOut from '@lucide/svelte/icons/log-out';
-	import FileUp from '@lucide/svelte/icons/file-up';
+	import Topic from '#lib/components/Topic.svelte';
 	import Head from '#lib/components/Head.svelte';
 	import ThemeChoice from '#lib/components/ThemeChoice.svelte';
+	import { theme } from '#lib/theme.svelte.ts';
 	import { catColor, PALETTE_SIZE } from '#lib/categories.ts';
 	import type { PageProps } from './$types';
 
@@ -39,40 +39,44 @@
 	const backupStale = $derived(
 		backup.latest !== null && Date.now() - new Date(backup.latest.at).getTime() > 2 * 24 * 60 * 60 * 1000
 	);
+
+	const backupProblem = $derived(!!(form?.backupError ?? backup.error) || backupStale);
+	const backupAnswer = $derived(
+		backupProblem ? 'Sicherung prüfen' : backup.latest ? `gesichert am ${date(backup.latest.at)}` : backup.enabled ? 'noch keine Sicherung' : ''
+	);
 </script>
 
 <svelte:head><title>Einstellungen · Batzen</title></svelte:head>
 
+<div class="spl"><div class="mainp"><div class="page">
 <Head title="Einstellungen" privacy={false} />
-<div class="spl"><div class="mainp">
-<section>
-	<div class="gh"><h2>Darstellung</h2></div>
-	<div class="sec narrow ">
+<div class="mt-6 md:mt-10">
+<Topic group="settings" title="Darstellung" answer={{ system: 'wie das Gerät', light: 'hell', dark: 'dunkel' }[theme.value]}>
+	<div>
 		<p class="meta mb-4">System folgt der Einstellung deines Geräts.</p>
 		<ThemeChoice />
 	</div>
-</section>
+</Topic>
 
-<section>
-	<div class="gh"><h2>Kategorien</h2></div>
-	<div class="sec narrow ">
+<Topic group="settings" title="Kategorien" answer={String(categories.length)}>
+	<div>
 		<p class="meta mb-4">Die Reihenfolge bestimmt die Anordnung im Einkommensband.</p>
 		{#if form?.category}
 			<p class="mb-4 err" role="alert">{form.category}</p>
 		{/if}
-		<ul class="border-t border-rule">
+		<ul class="">
 			{#each categories as c, i (c.id)}
-				<li class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center border-b border-rule py-1 max-sm:[&>form:first-child]:col-span-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+				<li class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center py-1 max-sm:[&>form:first-child]:col-span-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
 					<form method="post" action="?/saveCategory" use:enhance={() => async ({ result, update }) => { await update({ reset: false }); if (result.type === 'success') notify('Gespeichert'); }} class="flex min-w-0 items-center">
 						<input type="hidden" name="id" value={c.id} />
 						<details class="relative">
 							<summary class="ib -ml-3" aria-label="Farbe wählen">
-								<span class="swatch size-3.5!" style="background: {catColor(c.color)}"></span>
+								<span class="swatch" style="background: {catColor(c.color)}"></span>
 							</summary>
-							<div class="absolute top-full left-0 z-10 mt-1 grid w-max grid-cols-4 gap-1 rounded-(--radius-m) border border-rule bg-surface p-2 shadow-(--shadow)">
+							<div class="absolute top-full left-0 z-10 mt-1 grid w-max grid-cols-4 gap-1 rounded-(--radius-m) bg-surface p-2 shadow-(--shadow)">
 								{#each Array.from({ length: PALETTE_SIZE }, (_, k) => k + 1) as slot (slot)}
 									<button name="color" value={slot} class="ib {slot === c.color ? 'bg-sunken' : ''}" aria-label="Farbe {slot}">
-										<span class="swatch size-4!" style="background: {catColor(slot)}"></span>
+										<span class="swatch" style="background: {catColor(slot)}"></span>
 									</button>
 								{/each}
 							</div>
@@ -81,7 +85,7 @@
 						<input
 							name="name"
 							value={c.name}
-							class="min-h-[2.75rem] min-w-0 flex-1 rounded-(--radius-s) bg-transparent px-0 font-medium sm:px-1 text-ellipsis max-sm:tracking-[-0.07em] hover:bg-sunken focus:outline-2 focus:outline-accent md:min-h-7"
+							class="min-h-[2.75rem] min-w-0 flex-1 rounded-(--radius-s) bg-transparent px-0 font-medium sm:px-1 text-ellipsis max-sm:tracking-[-0.07em] hover:bg-sunken focus:outline-2 focus:outline-accent"
 							aria-label="Name der Kategorie"
 							onchange={(e) => e.currentTarget.form?.requestSubmit()}
 						/>
@@ -89,12 +93,12 @@
 					<span class="meta mr-2 pl-9 sm:pl-0">{itemCount(c.id)} Posten</span>
 					<form method="post" action="?/moveCategory" use:enhance class="flex">
 						<input type="hidden" name="id" value={c.id} />
-						<button name="direction" value="up" class="ib" disabled={i === 0} aria-label="Nach oben"><ArrowUp size={16} /></button>
-						<button name="direction" value="down" class="ib" disabled={i === categories.length - 1} aria-label="Nach unten"><ArrowDown size={16} /></button>
+						<button name="direction" value="up" class="ib" disabled={i === 0} aria-label="Nach oben"><ArrowUp size={18} strokeWidth={1.75} /></button>
+						<button name="direction" value="down" class="ib" disabled={i === categories.length - 1} aria-label="Nach unten"><ArrowDown size={18} strokeWidth={1.75} /></button>
 					</form>
 					<form method="post" action="?/deleteCategory" use:enhance>
 						<input type="hidden" name="id" value={c.id} />
-						<button class="ib hover:text-critical" aria-label="Kategorie löschen"><Trash size={15} /></button>
+						<button class="ib hover:text-critical" aria-label="Kategorie löschen"><Trash size={18} strokeWidth={1.75} /></button>
 					</form>
 				</li>
 			{/each}
@@ -103,8 +107,8 @@
 			<input type="hidden" name="color" value={newColor} />
 			<div class="flex basis-full flex-wrap" role="radiogroup" aria-label="Farbe">
 				{#each Array.from({ length: PALETTE_SIZE }, (_, k) => k + 1) as slot (slot)}
-					<button type="button" role="radio" aria-checked={newColor === slot} aria-label="Farbe {slot}" onclick={() => (newColor = slot)} class="grid size-11 place-items-center rounded-(--radius-s) border {newColor === slot ? 'border-ink bg-sunken' : 'border-transparent'} md:size-7">
-						<span class="swatch size-3.5!" style="background: {catColor(slot)}"></span>
+					<button type="button" role="radio" aria-checked={newColor === slot} aria-label="Farbe {slot}" onclick={() => (newColor = slot)} class="grid size-11 place-items-center rounded-(--radius-s) border {newColor === slot ? 'border-ink bg-sunken' : 'border-transparent'} ">
+						<span class="swatch" style="background: {catColor(slot)}"></span>
 					</button>
 				{/each}
 			</div>
@@ -112,11 +116,10 @@
 			<button class="btn">Hinzufügen</button>
 		</form>
 	</div>
-</section>
+</Topic>
 
-<section>
-	<div class="gh"><h2>Daten</h2></div>
-	<div class="sec narrow space-y-8">
+<Topic group="settings" title="Daten" answer={backupAnswer} alert={backupProblem}>
+	<div class="space-y-8">
 		<p class="meta">Alles liegt in einer Datei auf deinem Server. Der Export ist eine Sicherung zum Mitnehmen, die du hier wiederherstellen kannst.</p>
 		<div>
 			{#if backup.enabled}
@@ -169,8 +172,7 @@
 				class="mt-3 flex flex-wrap items-center gap-3"
 			>
 				<label class="btn min-w-0 max-w-full cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
-					<FileUp size={17} strokeWidth={1.75} class="shrink-0" />
-					<span class="truncate">{restoreFile?.name ?? 'Exportdatei wählen'}</span>
+										<span class="truncate">{restoreFile?.name ?? 'Exportdatei wählen'}</span>
 					<input
 						type="file"
 						name="file"
@@ -201,16 +203,15 @@
 			<label class="label" for="confirm">Alle Daten löschen. Tippe LÖSCHEN ein, um zu bestätigen.</label>
 			<div class="flex flex-wrap gap-3">
 				<input id="confirm" name="confirm" bind:value={confirmReset} class="field sm:max-w-56" autocomplete="off" />
-				<button class="btn btn-danger" disabled={confirmReset !== 'LÖSCHEN'}>Alle Daten löschen</button>
+				<button class="textbtn del" disabled={confirmReset !== 'LÖSCHEN'}>Alle Daten löschen</button>
 			</div>
 			{#if form?.reset}<p class="mt-2 err">{form.reset}</p>{/if}
 		</form>
 	</div>
-</section>
+</Topic>
 
-<section>
-	<div class="gh"><h2>Konto</h2></div>
-	<div class="sec narrow space-y-8">
+<Topic group="settings" title="Konto" answer={data.user.username}>
+	<div class="space-y-8">
 		<p class="meta">Angemeldet als {data.user.username}.</p>
 		<form method="post" action="?/changePassword" use:enhance class="max-w-sm space-y-4">
 			<div>
@@ -230,22 +231,18 @@
 			{#if form?.accountDone}<p class="text-good" role="status">{form.accountDone}</p>{/if}
 			<button class="btn">Passwort ändern</button>
 		</form>
-		<form method="post" action="?/logout">
-			<button class="btn"><LogOut size={17} strokeWidth={1.75} />Abmelden</button>
-		</form>
 	</div>
-</section>
+</Topic>
 
-<section>
-	<div class="gh"><h2>Benutzer</h2></div>
-	<div class="sec narrow ">
+<Topic group="settings" title="Benutzer" answer={String(data.users.length)}>
+	<div>
 		<p class="meta mb-4">Alle Benutzer sehen und bearbeiten dasselbe Budget.</p>
 		{#if form?.users && !failedDelete}<p class="mb-4 err" role="alert">{form.users}</p>{/if}
 		{#if form?.usersDone}<p class="mb-4 text-good" role="status">{form.usersDone}</p>{/if}
-		<ul class="border-t border-rule">
+		<ul class="">
 			{#each data.users as u (u.id)}
 				{@const self = u.id === data.user.id}
-				<li class="flex min-h-[2.75rem] flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-rule py-2.5">
+				<li class="flex min-h-[2.75rem] flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5">
 					<span class="font-medium">{u.username}</span>
 					{#if self}<span class="meta">du</span>{/if}
 					<span class="ml-auto meta">
@@ -257,7 +254,7 @@
 							class="ib hover:text-critical"
 							aria-label="Benutzer {u.username} löschen"
 							onclick={() => (deleting = u.id)}
-						><Trash size={15} /></button>
+						><Trash size={18} strokeWidth={1.75} /></button>
 					{/if}
 					{#if !self && deleting === u.id}
 						<form
@@ -281,7 +278,7 @@
 							</label>
 							<div class="flex flex-wrap items-center gap-3">
 								<input id="delete-current" name="current" type="password" class="field sm:max-w-56" autocomplete="current-password" required use:autofocus />
-								<button class="btn btn-danger">Löschen</button>
+								<button class="textbtn del">Löschen</button>
 								<button type="button" class="btn" onclick={() => (deleting = null)}>Abbrechen</button>
 							</div>
 							{#if failedDelete === u.id}<p class="mt-2 err" role="alert">{form?.users}</p>{/if}
@@ -298,5 +295,7 @@
 		</form>
 		<p class="hint">Das Startpasswort (mindestens 10 Zeichen) kann die Person danach selbst ändern. Zur Bestätigung braucht es dein eigenes Passwort.</p>
 	</div>
-</section>
-</div></div>
+</Topic>
+</div>
+<form method="post" action="?/logout" class="mt-4"><button class="textbtn">Abmelden</button></form>
+</div></div></div>

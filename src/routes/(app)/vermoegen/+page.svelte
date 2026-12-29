@@ -2,7 +2,6 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { guardUnsaved } from '#lib/unsaved.ts';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 	import {
 		ASSET_TYPES,
@@ -18,7 +17,9 @@
 		yearEndAssets,
 		type Asset
 	} from '#lib/domain.ts';
-	import { chf, chfDelta, chfExact, decimal, percent } from '#lib/money.ts';
+	import { chf, chfDelta, decimal, percent } from '#lib/money.ts';
+	import PerformanceList from '#lib/components/PerformanceList.svelte';
+	import Topic from '#lib/components/Topic.svelte';
 	import Head from '#lib/components/Head.svelte';
 	import Detail from '#lib/components/Detail.svelte';
 	import AssetSheet from '#lib/components/AssetSheet.svelte';
@@ -53,25 +54,15 @@
 	const months = $derived(emergencyMonths(s.cash, spending));
 	const history = $derived(yearEndAssets(budget.assets, today).reverse());
 
-	/** Market performance per asset between the last two check-ins. */
+	/** Contributions and market between the last two check-ins */
 	const lastTwo = $derived(
 		[...budget.checkIns].sort((a, b) => a.asOf.localeCompare(b.asOf) || a.id - b.id).slice(-2)
 	);
-	const performance = $derived(
-		lastTwo.length === 2
-			? new Map(checkInPerformance(lastTwo[1], lastTwo[0], budget).map((p) => [p.id, p]))
-			: new Map()
-	);
-	const period = $derived(
-		lastTwo.length === 2 ? `${monthLabel(lastTwo[0].asOf, true)} bis ${monthLabel(lastTwo[1].asOf, true)}` : ''
-	);
+	const performance = $derived(lastTwo.length === 2 ? checkInPerformance(lastTwo[1], lastTwo[0], budget) : []);
+	const market = $derived(performance.reduce((a, p) => a + p.market, 0));
 
-	const groups = $derived(
-		ASSET_TYPES.map((t) => {
-			const rows = s.assets.filter((r) => r.asset.type === t.value);
-			return { type: t, rows, sum: rows.reduce((a, r) => a + r.balance, 0) };
-		}).filter((g) => g.rows.length)
-	);
+	/** In the order of the types, so accounts come first */
+	const rows = $derived(ASSET_TYPES.flatMap((t) => s.assets.filter((r) => r.asset.type === t.value)));
 	const inactive = $derived(budget.assets.filter((a) => !versionAt(a.versions, today)));
 
 	const providers = $derived([
@@ -84,28 +75,26 @@
 	const upcoming = (a: Asset) =>
 		a.versions.filter((v) => v.from > today).sort((x, y) => x.from.localeCompare(y.from))[0];
 
-	/** Provider, note and when the balance was last entered. */
+	/** Where the money is, unless the name already says so, and a balance that is still to come */
 	function detail(a: Asset): string {
-		const last = lastVersionUpTo(a.versions, today);
 		const next = upcoming(a);
-		const parts = [a.provider, a.note].filter(Boolean);
-		if (last) parts.push(`Saldo von ${monthLabel(last.from, true)}`);
-		if (next) parts.push(`neuer Saldo ab ${monthLabel(next.from, true)}`);
-		return parts.join(', ');
+		return [a.provider === a.name ? '' : a.provider, next ? `neuer Saldo ab ${monthLabel(next.from)}` : ''].filter(Boolean).join(', ');
 	}
+	const largest = $derived([...s.byType].sort((a, b) => b.total - a.total)[0]);
+	const yearDelta = $derived(history.length > 1 ? history[0].total - history[1].total : null);
 </script>
 
 <svelte:head><title>Vermögen · Batzen</title></svelte:head>
 
-<Head title="Vermögen">
-	<a href="/vermoegen?neu=1" class="btn {sheet || !budget.assets.length ? '' : 'btn-primary'}"><Plus size={18} strokeWidth={1.75} />Neue Anlage</a>
-</Head>
-
 <div class="spl" class:open={!!sheet}>
-	<div class="mainp">
+	<div class="mainp"><div class="page">
+		<Head title="Vermögen">
+			<a href="/vermoegen?neu=1" class="btn {sheet || !budget.assets.length ? '' : 'btn-primary'}" data-sveltekit-reset="false"><Plus size={18} strokeWidth={1.75} />Neue Anlage</a>
+		</Head>
+
 		{#if budget.assets.length === 0}
-			<section class="empty">
-				<h2 class="text-[1.25rem]!">Noch keine Konten und Anlagen</h2>
+			<section class="mt-[10vh] grid justify-items-start gap-5">
+				<h2 class="lead">Noch keine Konten und Anlagen</h2>
 				<p class="read soft">
 					Erfasse deine Konten, die 3. Säule, die Pensionskasse und dein Depot mit dem aktuellen Saldo.
 					Beim Check-in bestätigst du die Salden, so entsteht mit der Zeit ein Verlauf.
@@ -113,109 +102,104 @@
 				{#if !sheet}<a href="/vermoegen?neu=1" class="btn btn-primary">Erste Anlage erfassen</a>{/if}
 			</section>
 		{:else}
-			<section class="top1" aria-label="Vermögen {monthLabel(today)}">
-				<div>
-					{#if s.total <= 0}
-						<p class="text-[1.25rem] font-semibold tracking-tight">Für {monthLabel(today)} ist kein Saldo erfasst.</p>
-					{:else}
-						<p class="hero"><span class="text-accent">{chf(s.total)}</span><small>CHF</small></p>
-						<p class="meta mt-2">
-							{s.tied > 0 ? `Davon ${chf(s.free)} frei verfügbar` : 'Alles frei verfügbar'}, Stand {monthLabel(today)}
-						</p>
-					{/if}
-				</div>
-				{#if s.total > 0}<div><AssetBand summary={s} /></div>{/if}
-				<div>
-					<p>
+			<section class="mt-10 md:mt-16" aria-label="Vermögen {monthLabel(today)}">
+				{#if s.total <= 0}
+					<p class="lead">Für {monthLabel(today)} ist kein Saldo erfasst.</p>
+				{:else}
+					<div class="fit"><p class="big long" style="--n: {chf(s.total).length}">{chf(s.total)}</p></div>
+					<p class="soft mt-4">{s.tied > 0 ? `davon ${chf(s.free)} Franken frei verfügbar` : 'Franken, alles frei verfügbar'}</p>
+					<div class="mt-9 md:mt-12"><AssetBand summary={s} /></div>
+				{/if}
+			</section>
+
+			<section class="mt-10 md:mt-14" aria-labelledby="list">
+				<h2 id="list" class="mb-2">Konten und Anlagen</h2>
+				<ul>
+					{#each rows as r (r.asset.id)}
+						<li>
+							<a href="/vermoegen?anlage={r.asset.id}" class="line" class:on={sheet?.id === r.asset.id} aria-current={sheet?.id === r.asset.id ? 'true' : undefined} data-sveltekit-reset="false">
+								<span class="k">{r.asset.name}{#if detail(r.asset)}<small>{detail(r.asset)}</small>{/if}</span>
+								<span class="v num">{chf(r.balance)}</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</section>
+
+			<div class="mt-8">
+				{#if s.total > 0}
+					<Topic group="assets" title="Aufteilung" answer={largest ? `am meisten ${assetTypeInfo(largest.type).label}` : ''}>
+						<h3 class="text-[length:inherit] font-semibold">Nach Art</h3>
+						<dl>
+							{#each s.byType as t (t.type)}
+								{@const info = assetTypeInfo(t.type)}
+								<div class="line"><dt class="k">{info.label}<small>{percent(t.total, s.total)}{info.tied ? ', gebunden' : ''}</small></dt><dd class="v num">{chf(t.total)}</dd></div>
+							{/each}
+						</dl>
+						<h3 class="mt-6 text-[length:inherit] font-semibold">Nach Anbieter</h3>
+						<dl>
+							{#each s.byProvider as p (p.provider)}
+								<div class="line"><dt class="k">{p.provider}<small>{percent(p.total, s.total)}</small></dt><dd class="v num">{chf(p.total)}</dd></div>
+							{/each}
+						</dl>
+					</Topic>
+				{/if}
+				<Topic group="assets" title="Notgroschen" answer={months === null || s.cash <= 0 ? 'noch keiner' : `${decimal(months)} Monate`}>
+					<p class="read soft">
 						{#if months === null}
 							Sobald du Ausgaben erfasst hast, siehst du hier, wie lange dein Geld auf Konten reichen würde.
 						{:else if s.cash <= 0}
 							Auf Konten liegt nichts. Für den Notgroschen zählt nur Geld auf Konten und Sparkonten.
 						{:else}
-							Notgroschen: <span class="font-semibold">{decimal(months)} Monate</span>
+							So lange reicht dein Geld auf Konten und Sparkonten, wenn du weiter {chf(spending)} Franken im Monat ausgibst, ohne zu sparen.
 						{/if}
 					</p>
-					<p class="meta mt-1">
-						Konten und Sparkonten geteilt durch deine Ausgaben ohne Sparen{months !== null ? `, ${chf(spending)} im Monat` : ''}.
-					</p>
-				</div>
-			</section>
-
-			{#each groups as g (g.type.value)}
-				<section>
-					<div class="gh">
-						<h2>{g.type.label} <span class="c">{g.rows.length}</span></h2>
-						<span class="num">{chf(g.sum)}</span>
-					</div>
-					<ul>
-						{#each g.rows as r (r.asset.id)}
-							{@const perf = performance.get(r.asset.id)}
-							<li>
-								<a href="/vermoegen?anlage={r.asset.id}" class="row" class:on={sheet?.id === r.asset.id} data-sveltekit-reset="false">
-									<span class="n">{r.asset.name}</span>
-									<span class="m">
-										<span>{detail(r.asset)}</span>
-										{#if perf}
-											<span>Markt {chfDelta(perf.market)}, eingezahlt {chf(perf.paidIn)} ({period})</span>
-										{/if}
-									</span>
-									<span class="a num">{chfExact(r.balance)}</span>
-								</a>
-							</li>
-						{/each}
-					</ul>
-				</section>
-			{/each}
-
-			{#if inactive.length}
-				<details>
-					<summary class="gh">
-						<ChevronRight size={16} strokeWidth={1.75} class="chev" />
-						<span class="flex-1">Aufgelöst oder noch nicht eröffnet <span class="c">{inactive.length}</span></span>
-					</summary>
-					<ul>
+				</Topic>
+				{#if performance.length}
+					<Topic group="assets" title="Einzahlungen und Markt" answer={`${chfDelta(market)} vom Markt`}>
+						<p class="soft">Vom Check-in {monthLabel(lastTwo[0].asOf)} bis {monthLabel(lastTwo[1].asOf)}</p>
+						<PerformanceList rows={performance} />
+					</Topic>
+				{/if}
+				{#if history.length}
+					<Topic group="assets" title="Vermögen per Jahresende" answer={yearDelta === null ? '' : `${chfDelta(yearDelta)} seit Ende ${history[1].year}`}>
+						<table class="tbl num">
+							<thead>
+								<tr><th>Stand</th><th>Total</th><th>Frei</th><th>Gebunden</th><th>Differenz</th></tr>
+							</thead>
+							<tbody>
+								{#each history as y, i (y.year)}
+									{@const before = history[i + 1]}
+									<tr>
+										<th scope="row">{y.month.endsWith('-12') && y.month !== today ? `31.12.${y.year}` : monthLabel(y.month, true)}</th>
+										<td class="font-semibold!">{chf(y.total)}</td>
+										<td>{chf(y.free)}</td>
+										<td class="soft">{chf(y.tied)}</td>
+										<td class="soft">{before ? chfDelta(y.total - before.total) : '–'}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+						<p class="meta mt-3 max-w-[65ch]">
+							Stand am 31. Dezember, zum Beispiel für die Steuererklärung. Das laufende Jahr zeigt den
+							heutigen Stand. Fehlt ein Saldo, zählt der letzte davor.
+						</p>
+					</Topic>
+				{/if}
+				{#if inactive.length}
+					<Topic group="assets" title="Aufgelöst oder noch nicht eröffnet" answer={String(inactive.length)}>
 						{#each inactive as a (a.id)}
 							{@const next = upcoming(a)}
 							{@const last = lastVersionUpTo(a.versions, today)}
-							<li>
-								<a href="/vermoegen?anlage={a.id}" class="row" class:on={sheet?.id === a.id} data-sveltekit-reset="false">
-									<span class="n">{a.name}</span>
-									<span class="m">{next ? `ab ${monthLabel(next.from)}` : last ? `aufgelöst ${monthLabel(last.from)}` : ''}</span>
-								</a>
-							</li>
+							<a href="/vermoegen?anlage={a.id}" class="line" class:on={sheet?.id === a.id} data-sveltekit-reset="false">
+								<span class="k">{a.name}<small>{next ? `ab ${monthLabel(next.from)}` : last ? `aufgelöst ${monthLabel(last.from)}` : ''}</small></span>
+							</a>
 						{/each}
-					</ul>
-				</details>
-			{/if}
-
-			{#if history.length}
-				<section aria-labelledby="year-end">
-					<div class="gh"><h2 id="year-end">Vermögen per Jahresende</h2><span class="c">CHF</span></div>
-					<table class="tbl dense num">
-						<thead>
-							<tr><th>Stand</th><th>Total</th><th>Frei</th><th>Gebunden</th><th>Differenz</th></tr>
-						</thead>
-						<tbody>
-							{#each history as y, i (y.year)}
-								{@const before = history[i + 1]}
-								<tr>
-									<th scope="row">{y.month.endsWith('-12') && y.month !== today ? `31.12.${y.year}` : monthLabel(y.month, true)}</th>
-									<td class="font-semibold!">{chf(y.total)}</td>
-									<td>{chf(y.free)}</td>
-									<td class="soft">{chf(y.tied)}</td>
-									<td class="soft">{before ? chfDelta(y.total - before.total) : '–'}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-					<p class="meta px-(--gutter) py-3">
-						Stand am 31. Dezember, zum Beispiel für die Steuererklärung. Das laufende Jahr zeigt den
-						heutigen Stand. Fehlt ein Saldo, zählt der letzte davor.
-					</p>
-				</section>
-			{/if}
+					</Topic>
+				{/if}
+			</div>
 		{/if}
-	</div>
+	</div></div>
 
 	{#if sheet}
 		{#key sheet.id}
@@ -223,33 +207,5 @@
 				<AssetSheet asset={editing} {providers} items={budget.items} onclose={done} bind:dirty={sheetDirty} />
 			</Detail>
 		{/key}
-	{:else if s.total > 0}
-		<div class="pane">
-			<section aria-labelledby="by-type">
-				<div class="gh"><h2 id="by-type">Nach Art</h2><span class="c">CHF</span></div>
-				<ul>
-					{#each s.byType as t (t.type)}
-						{@const info = assetTypeInfo(t.type)}
-						<li class="cr grid-cols-[minmax(0,1fr)_auto_3.6rem]!">
-							<span class="min-w-0">{info.label}{#if info.tied}<span class="meta block">gebunden</span>{/if}</span>
-							<span class="num text-right">{chf(t.total)}</span>
-							<span class="num soft text-right">{percent(t.total, s.total)}</span>
-						</li>
-					{/each}
-				</ul>
-			</section>
-			<section aria-labelledby="by-provider">
-				<div class="gh"><h2 id="by-provider">Nach Anbieter</h2><span class="c">CHF</span></div>
-				<ul>
-					{#each s.byProvider as p (p.provider)}
-						<li class="cr grid-cols-[minmax(0,1fr)_auto_3.6rem]!">
-							<span class="min-w-0">{p.provider}</span>
-							<span class="num text-right">{chf(p.total)}</span>
-							<span class="num soft text-right">{percent(p.total, s.total)}</span>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		</div>
 	{/if}
 </div>

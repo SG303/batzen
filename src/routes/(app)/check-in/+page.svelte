@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
 	import { chrome } from '#lib/chrome.svelte.ts';
+	import Topic from '#lib/components/Topic.svelte';
 	import Head from '#lib/components/Head.svelte';
 	import PrivacyToggle from '#lib/components/PrivacyToggle.svelte';
 	import { enhance } from '$app/forms';
@@ -269,79 +270,63 @@
 />
 
 {#if step === 'start'}
-	<Head title="Check-in" />
-	<div class="spl">
-		<div class="mainp">
-			{#if reminder.last}
-				<p class="note md:border-t-0">
-					<span class={reminder.due ? 'due' : ''}>Letzter Check-in {monthsAgoLabel(reminder.monthsAgo!)}, im {monthLabel(reminder.last.asOf)}</span>
-				</p>
-			{/if}
-			<div class="fm max-w-[34rem]">
-				<p class="read soft">
-					Geh deine Posten und Konten einmal durch und bestätige oder korrigiere die Beträge und Salden.
-					Das dauert ein paar Minuten. Alles, was du änderst, gilt ab dem gewählten Monat.
-				</p>
-				<div>
-					<MonthField name="asOf" id="asof" label="Stand per" bind:value={asOf} />
-					<p class="hint">
-						Wähle einen früheren Monat, um vergangene Jahre nachzuerfassen, zum Beispiel Januar 2021.
-					</p>
-				</div>
-				<div>
-					<button
-						class="btn btn-primary"
-						onclick={() => {
-							step = 'run';
-							index = 0;
-							decisions = {};
-							focusPrimary();
-						}}
-						disabled={entries.length === 0}
-					>
-						{entries.length} Einträge durchgehen
-					</button>
-					{#if entries.length === 0}
-						<p class="soft mt-4">Erfasse zuerst ein paar <a href="/posten" class="link">Posten</a>.</p>
-					{/if}
-				</div>
+	<div class="spl"><div class="mainp"><div class="page">
+		<Head title="Check-in" />
+		<section class="mt-8 max-w-[34rem] md:mt-14">
+			<p class="lead">
+				{reminder.last ? `Der letzte war ${monthsAgoLabel(reminder.monthsAgo!)}, im ${monthLabel(reminder.last.asOf)}.` : 'Prüfe deine Zahlen in ein paar Minuten.'}
+			</p>
+			<p class="read soft mt-4">
+				Geh deine Posten und Konten einmal durch und bestätige oder korrigiere sie. Was du änderst, gilt ab dem gewählten Monat.
+			</p>
+			<div class="mt-7">
+				<MonthField name="asOf" id="asof" label="Stand per" bind:value={asOf} />
+				<p class="hint">Ein früherer Monat, zum Beispiel Januar 2021, erfasst vergangene Jahre nach.</p>
 			</div>
-		</div>
+			<button
+				class="btn btn-primary mt-6"
+				onclick={() => {
+					step = 'run';
+					index = 0;
+					decisions = {};
+					focusPrimary();
+				}}
+				disabled={entries.length === 0}
+			>
+				{entries.length} Einträge durchgehen
+			</button>
+			{#if entries.length === 0}
+				<p class="soft mt-4">Erfasse zuerst ein paar <a href="/posten" class="link">Posten</a>.</p>
+			{/if}
+		</section>
 
 		{#if history.length}
-			<section class="pane" aria-labelledby="history">
-				<div class="gh"><h2 id="history">Bisherige Check-ins</h2><span class="c">{history.length}</span></div>
-				<ol>
+			<div class="mt-10">
+				<Topic title="Bisherige Check-ins" answer={String(history.length)}>
 					{#each history as c (c.id)}
-						<li>
-							<a href="/?jahr={c.asOf.slice(0, 4)}&stand={c.id}" class="row">
-								<span class="n">{monthLabel(c.asOf)}</span>
-								<span class="m">{c.note ?? 'Keine Notiz'}</span>
-							</a>
-						</li>
+						<a href="/?jahr={c.asOf.slice(0, 4)}&stand={c.id}" class="line"><span class="k">{monthLabel(c.asOf)}<small>{c.note ?? 'Keine Notiz'}</small></span></a>
 					{/each}
-				</ol>
-			</section>
+				</Topic>
+			</div>
 		{/if}
-	</div>
+	</div></div></div>
 {:else}
-	<header class="hd back">
-		<button class="ib" onclick={back} aria-label="Zurück" title="Zurück (Esc)"><ArrowLeft size={18} strokeWidth={1.75} /></button>
-		<h1>Check-in {monthLabel(asOf, true)}</h1>
-		{#if step === 'run'}<span class="meta num whitespace-nowrap">{index + 1} von {entries.length}</span>{/if}
-		<PrivacyToggle />
-	</header>
 	<div class="h-[3px] flex-none bg-sunken" aria-hidden="true">
 		<div class="h-full bg-accent transition-[width] duration-300" style="width: {step === 'done' ? 100 : ((index + 1) / entries.length) * 100}%"></div>
 	</div>
-	<div class="spl"><div class="mainp">
+	<div class="spl"><div class="mainp"><div class="page max-w-[40rem]!">
+	<header class="top">
+		<button class="ib -ml-3" onclick={back} aria-label="Zurück" title="Zurück (Esc)"><ArrowLeft size={20} strokeWidth={1.75} /></button>
+		<h1 class="soft text-[length:inherit]! font-normal! tracking-normal!">Check-in {monthLabel(asOf, true)}{#if step === 'run'}<span class="num">, {index + 1} von {entries.length}</span>{/if}</h1>
+		<PrivacyToggle />
+	</header>
 	{#if step === 'run' && entry}
-		<section class="mx-auto max-w-[34rem] px-5 pt-8 pb-32 md:pt-16" aria-live="polite">
-			<p class="soft flex items-center gap-2">
+		<section class="mt-8 pb-32 md:mt-20 md:pb-0" aria-live="polite">
+			<p class="soft flex items-center gap-2.5">
 				{#if entry.color}<span class="swatch" style="background: {entry.color}"></span>{/if}
 				{entry.group}
 			</p>
-			<h2 class="mt-2 text-[1.75rem]! leading-tight tracking-tight [overflow-wrap:anywhere] md:text-[1.5rem]!">{entry.name}</h2>
+			<h2 class="mid mt-2 tracking-[-0.045em]! [overflow-wrap:anywhere]">{entry.name}</h2>
 			{#if entry.target === 'contribution'}
 				{@const d = decisions[entry.key]}
 				{@const prompt = entry.prompt!}
@@ -355,7 +340,7 @@
 					/>
 				{/key}
 			{:else}
-				<p class="num mt-3 text-[1.0625rem] md:text-[0.9375rem]">
+				<p class="num mt-4 text-[length:var(--text-l)]">
 					{#if entry.current}
 						{entry.variable ? 'Geschätzt ' : ''}{describe(entry.current, entry.target)}{#if entry.target === 'asset' && entry.since}<span class="soft">, {entry.since === asOf ? 'diesen Monat erfasst' : `von ${monthLabel(entry.since)}`}</span>
 						{/if}
@@ -367,7 +352,7 @@
 
 				{#if editing}
 					{#key entry.key}
-						<form class="mt-6" onsubmit={applyEdit}>
+						<form class="mt-7" onsubmit={applyEdit}>
 							<AmountFields
 								variant={entry.target}
 								idPrefix="ci"
@@ -377,29 +362,29 @@
 								thirteenth={entry.current?.thirteenth ?? false}
 								dueMonth={entry.current?.dueMonth ?? null}
 							/>
-							<div class="fa bar md:mt-5">
+							<div class="fa bar md:mt-6">
 								<button class="btn btn-primary">Übernehmen</button>
-								<button type="button" class="btn" onclick={() => (editing = false)}>Abbrechen</button>
+								<button type="button" class="textbtn" onclick={() => (editing = false)}>Abbrechen</button>
 							</div>
 						</form>
 					{/key}
 				{:else}
-					<div class="fa bar md:mt-8">
+					<div class="fa bar md:mt-10">
 						{#if entry.current}
 							<button bind:this={primary} class="btn btn-primary basis-full md:basis-auto" onclick={() => decide({ action: 'keep' })}>
 								Stimmt so <kbd class="pc font-normal opacity-75">Enter</kbd>
 							</button>
-							<button class="btn flex-1 md:flex-none" onclick={() => (editing = true)}>
+							<button class="textbtn" onclick={() => (editing = true)}>
 								{entry.target === 'asset' ? 'Neuer Saldo' : 'Anderer Betrag'}
 							</button>
-							<button class="btn flex-1 md:flex-none" onclick={() => decide({ action: 'end' })}>
+							<button class="textbtn" onclick={() => decide({ action: 'end' })}>
 								{{ item: 'Gekündigt', income: 'Beendet', asset: 'Aufgelöst' }[entry.target]}
 							</button>
 						{:else}
 							<button bind:this={primary} class="btn btn-primary" onclick={() => (editing = true)}>
 								{entry.target === 'asset' ? 'Saldo eintragen' : 'Betrag eintragen'}
 							</button>
-							<button class="btn" onclick={() => decide({ action: 'skip' })}>
+							<button class="textbtn" onclick={() => decide({ action: 'skip' })}>
 								{isPast ? 'Gab es damals nicht' : 'Überspringen'}
 							</button>
 						{/if}
@@ -408,31 +393,27 @@
 			{/if}
 		</section>
 	{:else if step === 'done'}
-		<section class="mx-auto max-w-[40rem] pt-6 pb-32 md:pt-10 md:pb-10">
-			<h2 class="px-(--gutter) pb-4 text-[1.25rem]!">
+		<section class="mt-8 pb-28 md:mt-14 md:pb-0">
+			<h2 class="lead">
 				{changes.length === 0 ? 'Alles stimmt' : `${changes.length} ${changes.length === 1 ? 'Änderung' : 'Änderungen'} ab ${monthLabel(asOf)}`}
 			</h2>
 			{#if changes.length}
-				<ul class="border-t border-rule">
+				<ul class="mt-4">
 					{#each changes as { e, d } (e.key)}
 						{@const change = delta(e, d!)}
-						<li class="row">
-							<span class="n">{e.name}</span>
-							<span class="m">
-								{d!.action === 'end' ? endedLabel[e.target] : describe(d as Extract<Decision, { action: 'update' }>, e.target)}
-							</span>
-							<span class="a num">
-								{change >= 0 ? '+' : '−'}{chf(Math.abs(change))}{#if e.target !== 'asset'}<span class="meta block">im Monat</span>{/if}
-							</span>
+						<li class="line">
+							<span class="k">{e.name}<small>{d!.action === 'end' ? endedLabel[e.target] : describe(d as Extract<Decision, { action: 'update' }>, e.target)}</small></span>
+							<span class="v num">{change >= 0 ? '+' : '−'}{chf(Math.abs(change))}{#if e.target !== 'asset'}<small>im Monat</small>{/if}</span>
 						</li>
 					{/each}
 				</ul>
 			{/if}
 			{#if performance.length}
-				<div class="gh"><h2>Einzahlungen und Markt</h2><span class="c">seit {monthLabel(paidIn[0].e.prompt!.since, true)}</span></div>
+				<h2 class="mt-10 mb-1">Einzahlungen und Markt</h2>
+				<p class="soft">seit {monthLabel(paidIn[0].e.prompt!.since)}</p>
 				<PerformanceList rows={performance} />
 			{/if}
-			<form method="post" action="?/apply" use:enhance={() => async ({ result, update }) => { left = result.type === 'redirect'; await update(); if (left) notify('Check-in abgeschlossen'); }} class="fm border-t border-rule">
+			<form method="post" action="?/apply" use:enhance={() => async ({ result, update }) => { left = result.type === 'redirect'; await update(); if (left) notify('Check-in abgeschlossen'); }} class="fm mt-10">
 				<input type="hidden" name="asOf" value={asOf} />
 				<input type="hidden" name="changes" value={payload} />
 				<input type="hidden" name="contributions" value={contributionsPayload} />
@@ -448,7 +429,7 @@
 						bind:value={note}
 					></textarea>
 					<p class="hint">
-						Der Stand wird gespeichert. Du findest ihn in der Übersicht beim Jahr {asOf.slice(0, 4)}.
+						Du findest den Stand danach in der Übersicht beim Jahr {asOf.slice(0, 4)}.
 						Fehlt ein Posten? Neue erfasst du unter <a href="/posten" class="link">Posten</a>.
 					</p>
 				</div>
@@ -457,5 +438,5 @@
 			</form>
 		</section>
 	{/if}
-	</div></div>
+	</div></div></div>
 {/if}

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
 	import { here } from '#lib/action.ts';
-	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
 		ASSET_TYPES,
@@ -18,6 +17,7 @@
 	import { untrack } from 'svelte';
 	import AmountFields from './AmountFields.svelte';
 	import MonthField from './MonthField.svelte';
+	import Topic from './Topic.svelte';
 	import VersionEditor from './VersionEditor.svelte';
 
 	/** Create an asset (asset = null) or edit an existing one. */
@@ -80,6 +80,7 @@
 	);
 </script>
 
+{#snippet details()}
 <form
 	method="post"
 	action={asset ? here('updateAsset') : here('createAsset')}
@@ -132,39 +133,19 @@
 
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	{#if !busy}
+	{#if !busy && (!asset || touched)}
 		<div class="fa bar">
-			<button class="btn btn-primary" disabled={!!asset && !touched}>{asset ? 'Speichern' : 'Anlage erfassen'}</button>
-			{#if asset}
-				<button class="btn btn-danger" form="delete-entry"><Trash size={16} strokeWidth={1.75} />Löschen</button>
-			{:else}
-				<button type="button" class="btn" onclick={onclose}>Abbrechen</button>
-			{/if}
+			<button class="btn btn-primary">{asset ? 'Speichern' : 'Anlage erfassen'}</button>
+			{#if !asset}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
 		</div>
 	{/if}
 </form>
+{/snippet}
 
-{#if asset}
-	{#if feeds.length}
-		<p class="meta px-(--gutter) pb-5">
-			Gespeist von
-			{#each feeds as f, i (f.item.id)}{i > 0 ? (i === feeds.length - 1 ? ' und ' : ', ') : ''}{f.item.name}
-				<span class="num">({f.monthly > 0 ? `${chf(f.monthly)} Franken im Monat` : 'zurzeit nichts'})</span>{/each}.
-			Beim Check-in bestätigst du, wie viel wirklich eingezahlt wurde.
-		</p>
-	{:else if asset.type !== 'account' && asset.type !== 'pension'}
-		<p class="meta px-(--gutter) pb-5">
-			Zahlst du regelmässig ein? Wähle beim Sparposten unter <a href="/posten" class="underline">Posten</a> diese
-			Anlage aus. Dann zeigt der Check-in, wie viel der Markt dazu beigetragen hat.
-		</p>
-	{/if}
-
-	<VersionEditor variant="asset" ownerId={asset.id} versions={asset.versions} bind:busy bind:dirty={amountDirty} />
-
+{#snippet remove()}
 	<form
 		method="post"
 		action="?/deleteAsset"
-		id="delete-entry"
 		use:enhance={() =>
 			async ({ result, update }) => {
 				if (result.type === 'success') clean();
@@ -172,6 +153,28 @@
 				onclose();
 			}}
 	>
-		<input type="hidden" name="id" value={asset.id} />
+		<input type="hidden" name="id" value={asset?.id} />
+		<button class="textbtn del">Anlage löschen</button>
 	</form>
+{/snippet}
+
+{#if asset}
+	<VersionEditor variant="asset" ownerId={asset.id} versions={asset.versions} footer={remove} bind:busy bind:dirty={amountDirty}>
+	{#if feeds.length}
+		<p class="meta pb-6">
+			Gespeist von
+			{#each feeds as f, i (f.item.id)}{i > 0 ? (i === feeds.length - 1 ? ' und ' : ', ') : ''}{f.item.name}
+				({f.monthly > 0 ? `${chf(f.monthly)} Franken im Monat` : 'zurzeit nichts'}){/each}.
+			Beim Check-in bestätigst du, wie viel wirklich eingezahlt wurde.
+		</p>
+	{:else if asset.type !== 'account' && asset.type !== 'pension'}
+		<p class="meta pb-6">
+			Zahlst du regelmässig ein? Wähle beim Sparposten unter <a href="/posten" class="link">Posten</a> diese
+			Anlage aus. Dann zeigt der Check-in, wie viel der Markt dazu beigetragen hat.
+		</p>
+	{/if}
+		<Topic level={3} title="Angaben" answer={[assetTypeInfo(asset.type).label, asset.provider].filter(Boolean).join(', ')}>{@render details()}</Topic>
+	</VersionEditor>
+{:else}
+	{@render details()}
 {/if}

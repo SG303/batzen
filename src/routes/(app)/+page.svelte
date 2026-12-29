@@ -2,14 +2,17 @@
 	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
+	import Menu from '#lib/components/Menu.svelte';
+	import Topic from '#lib/components/Topic.svelte';
 	import Head from '#lib/components/Head.svelte';
-	import Printer from '@lucide/svelte/icons/printer';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import More from '#lib/components/More.svelte';
+	import PeriodSwitch from '#lib/components/PeriodSwitch.svelte';
 	import {
 		budgetFlow,
 		checkInData,
 		checkInPerformance,
 		checkInReminder,
-		monthsAgoLabel,
 		compareYears,
 		currentMonth,
 		emergencyMonths,
@@ -29,10 +32,9 @@
 	import BillCalendar from '#lib/components/BillCalendar.svelte';
 	import CheckInNote from '#lib/components/CheckInNote.svelte';
 	import PerformanceList from '#lib/components/PerformanceList.svelte';
-	import { catColor } from '#lib/categories.ts';
 	import { incomeVerdict } from '#lib/verdict.ts';
 	import { chf, chfDelta, decimal } from '#lib/money.ts';
-	import { forPeriod, periodSuffix, prefs } from '#lib/prefs.svelte.ts';
+	import { forPeriod, prefs } from '#lib/prefs.svelte.ts';
 	import Lohnband from '#lib/components/Lohnband.svelte';
 	import CategoryList from '#lib/components/CategoryList.svelte';
 	import FlowChart from '#lib/components/FlowChart.svelte';
@@ -141,7 +143,6 @@
 			.sort((a, b) => b.monthly.mine - a.monthly.mine)
 			.slice(0, 6)
 	);
-	const catOf = (id: number) => budget.categories.find((c) => c.id === id);
 
 	const reminder = $derived(checkInReminder(budget.checkIns, today, data.startedMonth));
 
@@ -166,277 +167,213 @@
 			.slice(0, 3)
 	);
 	const running = $derived(year === Number(today.slice(0, 4)));
-	const periodLabel = $derived(prefs.period === 'year' ? 'pro Jahr' : 'pro Monat');
+
+	/** The largest part, the next bill and so on: one answer per subject */
+	const largest = $derived([...s.categories].sort((a, b) => b.monthly.mine - a.monthly.mine)[0]);
+	const freeDelta = $derived(prev ? s.free - prev.free : 0);
 </script>
 
-<Head title="Übersicht" home>
-	{#if !empty && !selected}
-		<a href="/verlauf/{year}" class="ib" aria-label="Jahresrückblick {year} zum Drucken" title="Jahresrückblick {year}">
-			<Printer size={19} strokeWidth={1.75} />
-		</a>
+{#snippet deltasRows()}
+	<dl>
+		{#each deltas as d (d.label)}
+			<div class="line"><dt class="k">{d.label}</dt><dd class="v">{chfDelta(forPeriod(d.value))}</dd></div>
+		{/each}
+	</dl>
+{/snippet}
+
+{#snippet changeRows()}
+	<dl>
+		{#each changes as c (c.item.id)}
+			<div class="line">
+				<dt class="k">{c.item.name}</dt>
+				<dd class="v soft">
+					{#if c.kind === 'new'}
+						neu, {chf(forPeriod(c.after))}
+					{:else if c.kind === 'ended'}
+						weggefallen, {chfDelta(forPeriod(-c.before))}
+					{:else}
+						{chf(forPeriod(c.before))} auf {chf(forPeriod(c.after))}
+					{/if}
+				</dd>
+			</div>
+		{/each}
+	</dl>
+{/snippet}
+
+{#snippet hero()}
+	{#if income <= 0}
+		<p class="lead">
+			{selected ? 'Zu diesem Zeitpunkt war kein Einkommen erfasst.' : `Für ${year} ist noch kein Einkommen erfasst.`}
+		</p>
+		<p class="mt-2"><a href="/posten?tab=einkommen" class="link">Einkommen erfassen</a></p>
+	{:else}
+		<div class="fit"><p class="big" style="--n: {chf(forPeriod(Math.abs(s.free))).length}">
+			{#if s.free >= 0}<span class="text-accent">{chf(forPeriod(s.free))}</span><small>frei</small>
+			{:else}<span class="text-critical">{chf(forPeriod(-s.free))}</span><small>zu viel</small>{/if}
+		</p></div>
+		<div class="mt-3 flex flex-wrap items-baseline gap-x-5">
+			<span class="soft">von {chf(forPeriod(income))} Franken</span>
+			<PeriodSwitch />
+		</div>
 	{/if}
-</Head>
+{/snippet}
 
 {#if empty}
-	<div class="spl"><div class="mainp">
-		<section class="empty">
-			<h2 class="text-[1.25rem]!">Noch keine Zahlen</h2>
+	<div class="spl"><div class="mainp"><div class="page">
+		<Head title="Übersicht" home privacy={false} />
+		<section class="mt-[14vh] grid justify-items-start gap-5">
+			<h2 class="lead">Noch keine Zahlen</h2>
 			<p class="read soft">
 				Erfasse deine wiederkehrenden Kosten und dein Einkommen einmal. Danach reicht ein kurzer
 				Check-in ein paar Mal im Jahr.
 			</p>
-			<div class="flex flex-wrap gap-2">
+			<div class="fa">
 				<a href="/posten?neu=1" class="btn btn-primary">Ersten Posten erfassen</a>
 				<form method="post" action="/einstellungen?/sample" use:enhance>
-					<button class="btn">Mit Beispieldaten ausprobieren</button>
+					<button class="textbtn">Mit Beispieldaten ausprobieren</button>
 				</form>
 			</div>
 		</section>
-	</div></div>
+	</div></div></div>
 {:else}
-	<div class="tb">
-		<YearSwitch {year} {years} href={(y) => `/?jahr=${y}`} />
-		{#if yearCheckIns.length}
-			<select
-				class="field order-last flex-1 basis-full md:order-none md:flex-none md:basis-auto"
-				aria-label="Stand"
-				value={selected ? String(selected.id) : ''}
-				onchange={(e) => selectStand(e.currentTarget)}
-			>
-				<option value="">Ganzes Jahr</option>
-				{#each yearCheckIns as c (c.id)}
-					<option value={String(c.id)}>Check-in {monthLabel(c.asOf)}</option>
-				{/each}
-			</select>
-		{/if}
-		<span class="sp"></span>
-		<Segmented
-			label="Zeitraum"
-			options={[
-				{ value: 'month', label: 'Monat' },
-				{ value: 'year', label: 'Jahr' }
-			]}
-			bind:value={prefs.period}
-		/>
-	</div>
-
-	<div class="spl">
-		<div class="mainp">
-			{#if reminder.due}
-				<p class="note">
-					<span class="due">
-						Check-in fällig{#if reminder.last}<span class="soft">, letzter {monthsAgoLabel(reminder.monthsAgo!)}<span class="pc">, im {monthLabel(reminder.last.asOf)}</span></span>{/if}
-					</span>
-					<a href="/check-in" class="btn">Starten</a>
-				</p>
-			{/if}
-			{#if selected}
-				<CheckInNote checkIn={selected} back={`/?jahr=${year}`} />
-			{/if}
-
-			<section class="top1" aria-label={selected ? `Stand beim Check-in ${monthLabel(selected.asOf)}` : `Budget ${year}`}>
-				<div>
-					{#if income <= 0}
-						<p class="text-[1.25rem] font-semibold tracking-tight">
-							{selected ? 'Zu diesem Zeitpunkt war kein Einkommen erfasst.' : `Für ${year} ist noch kein Einkommen erfasst.`}
-						</p>
-						<p class="mt-2"><a href="/posten?tab=einkommen" class="link">Einkommen erfassen</a></p>
-					{:else if s.free >= 0}
-						<p class="hero"><span class="text-accent">{chf(forPeriod(s.free))}</span><small>frei</small></p>
-						<p class="meta mt-2">CHF von {chf(forPeriod(income))} {periodSuffix()}</p>
-					{:else}
-						<p class="hero"><span class="text-critical">{chf(forPeriod(-s.free))}</span><small>zu viel</small></p>
-						<p class="meta mt-2">
-							CHF gibst du {periodSuffix()} mehr aus, als reinkommt. Einkommen {chf(forPeriod(income))}
-						</p>
+	<div class="spl"><div class="mainp"><div class="page">
+		<Head title="Übersicht" home>
+			<Menu label={selected ? monthLabel(selected.asOf) : String(year)}>
+				<div class="flex flex-wrap items-center gap-x-4">
+					<YearSwitch {year} {years} href={(y) => `/?jahr=${y}`} />
+					{#if yearCheckIns.length}
+						<select class="plain" aria-label="Stand" value={selected ? String(selected.id) : ''} onchange={(e) => selectStand(e.currentTarget)}>
+							<option value="">Ganzes Jahr</option>
+							{#each yearCheckIns as c (c.id)}<option value={String(c.id)}>Check-in {monthLabel(c.asOf)}</option>{/each}
+						</select>
 					{/if}
 				</div>
+			</Menu>
+		</Head>
 
-				{#if income > 0 || out > 0}
-					<Lohnband {income} categories={s.categories} />
-					<div class="grid gap-2">
-						<dl class="small">
-							<div><dt>Fixkosten</dt><dd>{chf(forPeriod(s.fixed))}</dd></div>
-							<div><dt>Variabel</dt><dd>{chf(forPeriod(s.variable))}</dd></div>
-							<div><dt>Sparen</dt><dd>{chf(forPeriod(s.saving))}</dd></div>
-							{#if rate}
-								<div>
-									<dt>Sparquote</dt>
-									<dd>{decimal(rate.total)} %</dd>
-									{#if rate.planned > 0 && rate.leftover > 0}
-										<dd class="font-normal! soft">{decimal(rate.planned)} % gezielt, {decimal(rate.leftover)} % übrig</dd>
-									{/if}
-								</div>
-							{/if}
-						</dl>
-						{#if monthView && s.income.thirteenth > 0}
-							<p class="meta">
-								Dazu im Jahr: 13. Monatslohn {chf(s.income.thirteenth * 12)}, nicht im Monatsbudget.
+		{#if selected}<CheckInNote checkIn={selected} back={`/?jahr=${year}`} />{/if}
+
+		<section class="mt-14 md:mt-24" aria-label={selected ? `Stand beim Check-in ${monthLabel(selected.asOf)}` : `Budget ${year}`}>
+			{@render hero()}
+			{#if income > 0 || out > 0}
+				<div class="mt-9 md:mt-14"><Lohnband {income} categories={s.categories} /></div>
+				<dl class="figs mt-7 mb-3 md:mt-8">
+					<div><dt>Fixkosten</dt><dd>{chf(forPeriod(s.fixed))}</dd></div>
+					<div><dt>Variabel</dt><dd>{chf(forPeriod(s.variable))}</dd></div>
+					<div><dt>Sparen</dt><dd>{chf(forPeriod(s.saving))}</dd></div>
+				</dl>
+				<More label="Sparquote und was nicht mitzählt">
+					<div class="read soft grid gap-2 pb-2">
+						{#if rate}
+							<p>
+								Du sparst <span class="font-semibold text-ink">{decimal(rate.total)} %</span>{#if rate.planned > 0 && rate.leftover > 0}, davon {decimal(rate.planned)} % gezielt und {decimal(rate.leftover)} % bleiben übrig{/if}.
 							</p>
 						{/if}
+						{#if monthView && s.income.thirteenth > 0}
+							<p>Dazu kommt im Jahr der 13. Monatslohn von {chf(s.income.thirteenth * 12)}. Er zählt nicht zum Monatsbudget.</p>
+						{/if}
 						{#if s.excluded.length}
-							<p class="meta">
-								Nicht eingerechnet:
-								{s.excluded.map((x) => `${x.name} ${chf(x.monthly * 12)}`).join(', ')} im Jahr.
+							<p>
+								Nicht eingerechnet: {s.excluded.map((x) => `${x.name} ${chf(x.monthly * 12)}`).join(', ')} im Jahr.
 								<a href="/posten?tab=einkommen" class="link">Ändern</a>
 							</p>
 						{/if}
 					</div>
-				{/if}
-			</section>
-
-			<section aria-labelledby="flow">
-				<div class="gh">
-					<h2 id="flow">Wohin es fliesst</h2>
-					<Segmented
-						label="Darstellung"
-						options={[
-							{ value: 'list', label: 'Liste' },
-							{ value: 'chart', label: 'Fluss' }
-						]}
-						bind:value={prefs.flow}
-					/>
-				</div>
-				{#if prefs.flow === 'chart' && income > 0}
-					<div class="sec">
-						<p class="meta mb-3">CHF {periodLabel}</p>
-						<FlowChart {flow} {income} />
-					</div>
-				{:else}
-					<CategoryList categories={s.categories} {income} />
-				{/if}
-			</section>
-
-			{#if showBills}
-				<section aria-labelledby="bills" id="rechnungen">
-					<div class="gh"><h2 id="bills">Rechnungen übers Jahr</h2><span class="c">CHF</span></div>
-					<BillCalendar plan={bills} target={billTarget} {today} categories={budget.categories} />
-				</section>
+				</More>
 			{/if}
-		</div>
+		</section>
 
-		<div class="pane">
+		<div class="mt-6 md:mt-8">
+			{#if reminder.due}
+				<a href="/check-in" class="line tall">
+					<span class="k"><span class="mr-3 inline-block size-2.5 rounded-full bg-accent" aria-hidden="true"></span>Check-in fällig</span>
+					<ChevronRight size={18} strokeWidth={1.75} class="soft" />
+				</a>
+			{/if}
+			<Topic group="overview" title="Wohin es fliesst" answer={largest ? `am meisten für ${largest.category.name}` : ''}>
+				<Segmented
+										label="Darstellung"
+					options={[
+						{ value: 'list', label: 'Liste' },
+						{ value: 'chart', label: 'Fluss' }
+					]}
+					bind:value={prefs.flow}
+				/>
+			{#if prefs.flow === 'chart' && income > 0}<FlowChart {flow} {income} />{:else}<CategoryList categories={s.categories} {income} />{/if}
+			</Topic>
 			{#if assets.total > 0}
-				<section aria-labelledby="assets">
-					<div class="gh">
-						<h2 id="assets">Vermögen</h2>
-						<span class="c">{selected ? monthLabel(selected.asOf) : assetMonth(year) === today ? monthLabel(today) : `31.12.${year}`}</span>
-					</div>
-					<dl class="kv">
-						<div>
-							<dt>Total</dt>
-							<dd>
-								{chf(assets.total)}
-								{#if assetDelta !== null}
-									<small>{chfDelta(assetDelta)} {selected ? 'seit letztem Check-in' : `seit Ende ${year - 1}`}</small>
-								{/if}
-							</dd>
-						</div>
-						<div><dt>Frei verfügbar</dt><dd>{chf(assets.free)}</dd></div>
-						<div><dt>Gebunden</dt><dd>{chf(assets.tied)}<small>3a, Pensionskasse</small></dd></div>
-						<div>
-							<dt>Notgroschen</dt>
-							<dd>{reserve === null ? '–' : `${decimal(reserve)} Monate`}<small>Konten durch Ausgaben</small></dd>
-						</div>
-					</dl>
-					<p class="px-(--gutter) pb-4"><a href="/vermoegen" class="link meta">Alle Konten</a></p>
-				</section>
+				<Topic group="overview" title="Vermögen" answer={chf(assets.total)}>
+				{#if assetDelta !== null}<p class="soft mt-1">{chfDelta(assetDelta)} {selected ? 'seit letztem Check-in' : `seit Ende ${year - 1}`}</p>{/if}
+				<dl class="mt-4">
+					<div class="line"><dt class="k">Frei verfügbar</dt><dd class="v">{chf(assets.free)}</dd></div>
+					<div class="line"><dt class="k">Gebunden<small>3a und Pensionskasse</small></dt><dd class="v">{chf(assets.tied)}</dd></div>
+					<div class="line"><dt class="k">Notgroschen<small>Konten geteilt durch Ausgaben</small></dt><dd class="v">{reserve === null ? '–' : `${decimal(reserve)} Monate`}</dd></div>
+				</dl>
+				<a href="/vermoegen" class="textbtn">Alle Konten</a>
 				{#if performance.length && previousCheckIn}
-					<section aria-labelledby="perf">
-						<div class="gh"><h2 id="perf">Markt</h2><span class="c">seit {monthLabel(previousCheckIn.asOf, true)}</span></div>
-						<PerformanceList rows={performance} />
-					</section>
+					<h3 class="mt-8 font-semibold">Markt seit {monthLabel(previousCheckIn.asOf)}</h3>
+					<PerformanceList rows={performance} />
 				{/if}
+				</Topic>
 			{/if}
-
-			{#if running && !selected && nextBills.length}
-				<section class="pc" aria-labelledby="next">
-					<div class="gh"><h2 id="next">Nächste Rechnungen</h2><span class="c">CHF</span></div>
-					<dl class="kv">
+			{#if showBills}
+				<Topic group="overview" title="Rechnungen" answer={running && nextBills.length ? `als Nächstes ${nextBills[0].item.name}` : ''}>
+				<p class="read soft mt-3">
+					Leg jeden Monat <span class="font-semibold text-ink">{chf(bills.monthly)} Franken</span> zur Seite, dann ist jede Rechnung gedeckt, die nicht monatlich kommt.
+				</p>
+				{#if running && nextBills.length}
+					<dl class="mt-3">
 						{#each nextBills as b (b.month + b.item.id)}
-							<div><dt>{monthLabel(b.month, true).slice(0, 3)}, {b.item.name}</dt><dd>{chf(b.mine)}</dd></div>
+							<div class="line"><dt class="k">{b.item.name}<small>{monthLabel(b.month)}</small></dt><dd class="v">{chf(b.mine)}</dd></div>
 						{/each}
 					</dl>
-				</section>
-			{/if}
-
-			<section aria-labelledby="compare">
-				<div class="gh"><h2 id="compare">{compareLabel}</h2></div>
-				{#if prev && verdict}
-					<p class="read soft px-(--gutter) pt-3">{verdict}</p>
-					<dl class="kv">
-						{#each deltas as d (d.label)}
-							<div><dt>{d.label}</dt><dd>{chfDelta(forPeriod(d.value))}</dd></div>
-						{/each}
-					</dl>
-					{#if changes.length}
-						<h3 class="label mb-0! px-(--gutter) font-normal!">Grösste Veränderungen</h3>
-						<dl class="kv">
-							{#each changes as c (c.item.id)}
-								<div>
-									<dt class="text-ink!">{c.item.name}</dt>
-									<dd class="font-normal! soft">
-										{#if c.kind === 'new'}
-											neu, {chf(forPeriod(c.after))}
-										{:else if c.kind === 'ended'}
-											weggefallen, {chfDelta(forPeriod(-c.before))}
-										{:else}
-											{chf(forPeriod(c.before))} auf {chf(forPeriod(c.after))}
-										{/if}
-									</dd>
-								</div>
-							{/each}
-						</dl>
-					{/if}
-				{:else if selected}
-					<p class="read soft p-(--gutter)">
-						Das ist der erste Check-in. Ab dem nächsten siehst du hier, was sich dazwischen verändert hat.
-					</p>
-				{:else}
-					<p class="read soft p-(--gutter)">
-						Sobald es Zahlen für {year - 1} gibt, siehst du hier, ob deine Ausgaben schneller wachsen
-						als dein Einkommen. Ältere Jahre kannst du im Check-in nacherfassen.
-					</p>
 				{/if}
-			</section>
-
-			{#if topItems.length}
-				<section aria-labelledby="top">
-					<div class="gh"><h2 id="top">Die grössten Posten</h2><span class="c">Arbeitstage</span></div>
-					<ol>
-						{#each topItems as t (t.item.id)}
-							{@const cat = catOf(t.item.categoryId)}
-							<li class="cr">
-								<span class="swatch" style="background: {catColor(cat?.color ?? 1)}"></span>
-								<span class="min-w-0 [overflow-wrap:anywhere]">{t.item.name}</span>
-								<span class="num text-right">{chf(forPeriod(t.monthly.mine))}</span>
-								<span class="num soft text-right">{dayValue > 0 ? decimal(t.yearly.mine / dayValue) : '–'}</span>
-							</li>
-						{/each}
-					</ol>
-					{#if dayValue > 0}
-						<p class="meta px-(--gutter) py-3">
-							So viele Tage im Jahr arbeitest du dafür, gerechnet mit {WORKDAYS_PER_YEAR} Arbeitstagen und deinem Nettolohn.
-						</p>
-					{/if}
-				</section>
+				<More label="Ganzes Jahr zeigen">
+					<BillCalendar plan={bills} target={billTarget} {today} categories={budget.categories} />
+				</More>
+				</Topic>
 			{/if}
-
-			{#if !selected && yearCheckIns.length}
-				<section aria-labelledby="checkins">
-					<div class="gh"><h2 id="checkins">Check-ins {year}</h2></div>
-					<ol>
-						{#each yearCheckIns as c (c.id)}
-							<li>
-								<a href="/?jahr={year}&stand={c.id}" class="row">
-									<span class="n">{monthLabel(c.asOf)}</span>
-									<span class="m">{c.note ?? 'Keine Notiz'}</span>
-								</a>
-							</li>
-						{/each}
-					</ol>
-				</section>
+			<Topic group="overview" title={selected ? 'Vergleich' : `Gegenüber ${year - 1}`} answer={prev ? (freeDelta === 0 ? 'gleich viel frei' : `${chf(Math.abs(forPeriod(freeDelta)))} ${freeDelta > 0 ? 'mehr' : 'weniger'} frei`) : ''}>
+				{#if selected}<p class="soft">{compareLabel}</p>{/if}
+			{#if prev && verdict}
+				<p class="read soft mt-3 mb-3">{verdict}</p>
+				{@render deltasRows()}
+				{#if changes.length}
+					<More label="Grösste Veränderungen">
+						{@render changeRows()}
+					</More>
+				{/if}
+			{:else if selected}
+				<p class="read soft mt-3">Das ist der erste Check-in. Ab dem nächsten siehst du hier, was sich dazwischen verändert hat.</p>
+			{:else}
+				<p class="read soft mt-3">
+					Sobald es Zahlen für {year - 1} gibt, siehst du hier, ob deine Ausgaben schneller wachsen
+					als dein Einkommen. Ältere Jahre kannst du im Check-in nacherfassen.
+				</p>
+			{/if}
+			</Topic>
+			{#if topItems.length}
+				<Topic group="overview" title="Die grössten Posten" answer={topItems[0].item.name}>
+				<p class="read soft mt-3 mb-3">Und wie viele Tage im Jahr du dafür arbeitest.</p>
+				<ol>
+					{#each topItems as t (t.item.id)}
+						<li class="line">
+							<span class="k">{t.item.name}<small>{dayValue > 0 ? `${decimal(t.yearly.mine / dayValue)} Arbeitstage` : ''}</small></span>
+							<span class="v">{chf(forPeriod(t.monthly.mine))}</span>
+						</li>
+					{/each}
+				</ol>
+				{#if dayValue > 0}<p class="meta mt-2">Gerechnet mit {WORKDAYS_PER_YEAR} Arbeitstagen im Jahr und deinem Nettolohn.</p>{/if}
+				</Topic>
+			{/if}
+			{#if !selected}
+				<Topic group="overview" title="Rückblick" answer="Check-ins und Jahresrückblick">
+				{#each yearCheckIns as c (c.id)}
+					<a href="/?jahr={year}&stand={c.id}" class="line"><span class="k">Check-in {monthLabel(c.asOf)}<small>{c.note ?? 'Keine Notiz'}</small></span></a>
+				{/each}
+				<a href="/verlauf/{year}" class="line"><span class="k">Jahresrückblick {year}<small>Eine Seite zum Drucken</small></span></a>
+				</Topic>
 			{/if}
 		</div>
-	</div>
+	</div></div></div>
 {/if}

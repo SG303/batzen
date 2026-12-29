@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
 	import { here } from '#lib/action.ts';
-	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
 		currentMonth,
@@ -17,6 +16,7 @@
 	import AmountFields from './AmountFields.svelte';
 	import MonthField from './MonthField.svelte';
 	import Segmented from './Segmented.svelte';
+	import Topic from './Topic.svelte';
 	import VersionEditor from './VersionEditor.svelte';
 
 	/** Create a cost (item = null) or edit an existing one. */
@@ -91,6 +91,7 @@
 	};
 </script>
 
+{#snippet details()}
 <form
 	method="post"
 	action={item ? here('updateItem') : here('createItem')}
@@ -117,7 +118,7 @@
 	<div>
 		<span class="label">Art</span>
 		<Segmented label="Art" options={KINDS} bind:value={kind} />
-		<p class="hint">{kindHint[kind]}</p>
+		{#if !item}<p class="hint">{kindHint[kind]}</p>{/if}
 	</div>
 
 	{#if kind === 'saving' && assetOptions.length}
@@ -147,32 +148,26 @@
 				Monatlich zurücklegen
 			</label>
 			<p class="hint">
-				Die Übersicht zeigt, wie viel du jeden Monat dafür zur Seite legst. Ausschalten, wenn du es anders bezahlst, zum Beispiel mit dem Bonus.
+				Ausschalten, wenn du es anders bezahlst, zum Beispiel mit dem Bonus.
 			</p>
 		</div>
 	{/if}
 
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	{#if !busy}
+	{#if !busy && (!item || changed)}
 		<div class="fa bar">
-			<button class="btn btn-primary" disabled={!!item && !changed}>{item ? 'Speichern' : 'Posten erfassen'}</button>
-			{#if item}
-				<button class="btn btn-danger" form="delete-entry"><Trash size={16} strokeWidth={1.75} />Löschen</button>
-			{:else}
-				<button type="button" class="btn" onclick={onclose}>Abbrechen</button>
-			{/if}
+			<button class="btn btn-primary">{item ? 'Speichern' : 'Posten erfassen'}</button>
+			{#if !item}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
 		</div>
 	{/if}
 </form>
+{/snippet}
 
-{#if item}
-	<VersionEditor variant="item" ownerId={item.id} versions={item.versions} bind:busy bind:dirty={amountDirty} />
-
+{#snippet remove()}
 	<form
 		method="post"
 		action="?/deleteItem"
-		id="delete-entry"
 		use:enhance={() =>
 			async ({ result, update }) => {
 				if (result.type === 'success') clean();
@@ -180,6 +175,15 @@
 				onclose();
 			}}
 	>
-		<input type="hidden" name="id" value={item.id} />
+		<input type="hidden" name="id" value={item?.id} />
+		<button class="textbtn del">Posten löschen</button>
 	</form>
+{/snippet}
+
+{#if item}
+	<VersionEditor variant="item" ownerId={item.id} versions={item.versions} footer={remove} bind:busy bind:dirty={amountDirty}>
+		<Topic level={3} title="Angaben" answer={[categories.find((c) => c.id === item.categoryId)?.name, KINDS.find((k) => k.value === item.kind)?.label.toLowerCase()].filter(Boolean).join(', ')}>{@render details()}</Topic>
+	</VersionEditor>
+{:else}
+	{@render details()}
 {/if}

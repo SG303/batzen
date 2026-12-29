@@ -205,9 +205,9 @@
 			style="left: clamp(130px, {tip.x}px, calc(100% - 130px)); top: {Math.max(tip.y - 8, 0)}px"
 			role="tooltip"
 		>
-			<div class="text-[0.8125rem] text-ink-2">{tip.title}</div>
-			<div class="text-[1rem] font-semibold">CHF {chf(forPeriod(tip.value))}</div>
-			<div class="text-[0.8125rem] text-ink-2">{percent(tip.value, income)} des Einkommens</div>
+			<div class="meta">{tip.title}</div>
+			<div class="font-semibold">CHF {chf(forPeriod(tip.value))}</div>
+			<div class="meta">{percent(tip.value, income)} des Einkommens</div>
 		</div>
 	{/if}
 </div>

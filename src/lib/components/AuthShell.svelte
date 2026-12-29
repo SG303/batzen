@@ -7,16 +7,12 @@
 	let { title, intro, children }: { title: string; intro: string; children: Snippet } = $props();
 </script>
 
-<div class="app bare">
-	<main class="inset">
-		<header class="hd">
-			<p class="brand"><Logo />Batzen</p>
-			<div class="acts"><ThemeToggle /></div>
-		</header>
-		<div class="mx-auto w-full max-w-[25rem] px-5 pt-[7vh] pb-16 md:pt-[14vh]">
-			<h1 class="text-[1.5rem]! md:text-[1.25rem]!">{title}</h1>
-			<p class="mt-2 soft">{intro}</p>
-			<div class="mt-8">{@render children()}</div>
-		</div>
-	</main>
-</div>
+<main class="mx-auto min-h-dvh w-full max-w-[26rem] px-(--gutter) pt-3 pb-16">
+	<header class="top">
+		<p class="brand"><Logo />Batzen</p>
+		<ThemeToggle />
+	</header>
+	<h1 class="mt-[12vh]">{title}</h1>
+	<p class="soft mt-2">{intro}</p>
+	<div class="mt-8">{@render children()}</div>
+</main>

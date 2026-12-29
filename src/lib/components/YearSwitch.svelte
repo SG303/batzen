@@ -9,7 +9,7 @@
 	const next = $derived(years.includes(year + 1) ? year + 1 : null);
 </script>
 
-<div class="-ml-3 inline-flex items-center md:-ml-2" aria-label="Jahr wählen" role="group">
+<div class="-ml-3 inline-flex items-center" aria-label="Jahr wählen" role="group">
 	{#if prev}
 		<a href={href(prev)} class="ib" aria-label="Jahr {prev}" data-sveltekit-reset="false">
 			<ChevronLeft size={18} />

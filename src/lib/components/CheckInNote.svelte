@@ -2,8 +2,6 @@
 	import { notify } from '#lib/messages.svelte.ts';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import Pencil from '@lucide/svelte/icons/pencil';
-	import Trash from '@lucide/svelte/icons/trash-2';
 	import { guardUnsaved } from '#lib/unsaved.ts';
 	import { monthLabel, type CheckIn } from '#lib/domain.ts';
 
@@ -12,31 +10,23 @@
 
 	let editing = $state(false);
 	let dirty = $state(false);
+	const completed = $derived(
+		new Date(checkIn.completedAt).toLocaleDateString('de-CH', { day: 'numeric', month: 'long', year: 'numeric' })
+	);
 	function stop() {
 		editing = false;
 		dirty = false;
 	}
 	guardUnsaved(() => dirty, stop);
-	const completed = $derived(
-		new Date(checkIn.completedAt).toLocaleDateString('de-CH', { day: 'numeric', month: 'long', year: 'numeric' })
-	);
 </script>
 
-<section class="sec border-b border-rule" aria-labelledby="note-title">
-	<div class="flex items-center justify-between gap-4">
-		<h2 id="note-title" class="font-semibold">Stand beim Check-in {monthLabel(checkIn.asOf)}</h2>
-		{#if !editing}
-			<button type="button" class="ib -my-2 -mr-2" aria-label="Notiz bearbeiten" onclick={() => (editing = true)}>
-				<Pencil size={16} strokeWidth={1.75} />
-			</button>
-		{/if}
-	</div>
-
+<section class="mt-4" aria-labelledby="note-title">
+	<h2 id="note-title">Stand beim Check-in {monthLabel(checkIn.asOf)}</h2>
 	{#if editing}
 		<form
 			method="post"
 			action="/check-in?/updateNote"
-			class="mt-2"
+			class="mt-3 max-w-[40rem]"
 			oninput={() => (dirty = true)}
 			use:enhance={() =>
 				async ({ result, update }) => {
@@ -62,17 +52,13 @@
 			></textarea>
 			<div class="fa mt-3">
 				<button class="btn btn-primary">Speichern</button>
-				<button type="button" class="btn" onclick={stop}>Abbrechen</button>
-				<button
-					formaction="/check-in?/delete"
-					class="btn btn-danger"
-				>
-					<Trash size={16} strokeWidth={1.75} />Check-in löschen
-				</button>
+				<button type="button" class="textbtn" onclick={stop}>Abbrechen</button>
+				<button formaction="/check-in?/delete" class="textbtn del ml-auto">Check-in löschen</button>
 			</div>
 		</form>
 	{:else}
-		<p class="read mt-1 whitespace-pre-line {checkIn.note ? '' : 'soft'}">{checkIn.note ?? 'Keine Notiz.'}</p>
+		<p class="read soft mt-1 whitespace-pre-line">{checkIn.note ?? 'Keine Notiz.'}</p>
 		<p class="meta mt-1">Erfasst am {completed}</p>
+		<button type="button" class="textbtn" onclick={() => (editing = true)}>Notiz bearbeiten</button>
 	{/if}
 </section>

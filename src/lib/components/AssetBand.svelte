@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { AssetSummary } from '#lib/domain.ts';
-	import { chf, percent } from '#lib/money.ts';
+	import { chf } from '#lib/money.ts';
 
 	/**
 	 * Total assets as one band: money on accounts (the emergency fund), other freely available
@@ -11,14 +11,14 @@
 	const segments = $derived(
 		[
 			{ key: 'cash', label: 'Auf Konten', value: summary.cash },
-			{ key: 'free', label: 'Übrige frei verfügbar', value: summary.free - summary.cash },
+			{ key: 'free', label: 'Übrige frei', value: summary.free - summary.cash },
 			{ key: 'tied', label: 'Gebunden', value: summary.tied }
 		].filter((s) => s.value > 0)
 	);
 </script>
 
 <div
-	class="flex h-12 gap-[2px]"
+	class="flex h-9 gap-[2px]"
 	role="img"
 	aria-label={segments.map((s) => `${s.label} CHF ${chf(s.value)}`).join(', ')}
 >
@@ -30,14 +30,11 @@
 	{/each}
 </div>
 
-<ul class="mt-3 flex flex-wrap gap-x-8 gap-y-3 text-[length:var(--text-s)]" aria-hidden="true">
+<ul class="figs mt-7" aria-hidden="true">
 	{#each segments as s (s.key)}
-		<li class="flex items-start gap-2.5">
-			<span class="band-{s.key} mt-[0.3rem] size-2.5 flex-none rounded-[2px]"></span>
-			<span>
-				<span class="block text-ink-2">{s.label}, {percent(s.value, summary.total)}</span>
-				<span class="num block {s.key === 'tied' ? 'text-ink' : 'font-semibold'}">{chf(s.value)}</span>
-			</span>
+		<li>
+			<span class="meta flex items-center gap-2"><span class="band-{s.key} size-2.5 flex-none rounded-[2px]"></span>{s.label}</span>
+			<span class="mt-0.5 block text-[length:var(--text-l)] font-medium">{chf(s.value)}</span>
 		</li>
 	{/each}
 </ul>

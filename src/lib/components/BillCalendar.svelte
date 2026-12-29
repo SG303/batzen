@@ -71,12 +71,7 @@
 	}
 </script>
 
-<div class="sec">
-<p class="read soft">
-	Leg jeden Monat {chf(plan.monthly)} Franken zur Seite, dann ist jede Rechnung gedeckt, die nicht monatlich kommt.
-</p>
-
-<div class="relative mt-4" bind:clientWidth={width}>
+<div class="relative mt-2" bind:clientWidth={width}>
 	<svg
 		{width}
 		{height}
@@ -137,12 +132,12 @@
 			style="left: clamp(100px, {tip.x}px, calc(100% - 100px)); top: {tip.y - 10}px"
 			role="tooltip"
 		>
-			<div class="text-[0.8125rem] text-ink-2">{monthName(tipMonth.month)}</div>
-			<div class="text-[1rem] font-semibold whitespace-nowrap">
+			<div class="meta">{monthName(tipMonth.month)}</div>
+			<div class="font-semibold whitespace-nowrap">
 				{tipMonth.reservedDue > 0 ? `CHF ${chf(tipMonth.reservedDue)} fällig` : 'Nichts fällig'}
 			</div>
 			{#if shown.length}
-				<ul class="mt-1 max-w-[14rem] text-[0.8125rem] text-ink-2">
+				<ul class="mt-1 max-w-[14rem] meta">
 					{#each shown.slice(0, 4) as d (d.item.id)}<li class="truncate">{d.item.name}</li>{/each}
 					{#if shown.length > 4}<li>und {shown.length - 4} weitere</li>{/if}
 				</ul>
@@ -151,53 +146,47 @@
 	{/if}
 </div>
 
-<ul class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[0.8125rem] text-ink-2" aria-hidden="true">
+<ul class="mt-3 flex flex-wrap gap-x-6 gap-y-1 meta" aria-hidden="true">
 	<li class="flex items-center gap-2"><span class="bar-key size-2.5 rounded-[3px]"></span>Fällige Rechnungen, dein Anteil</li>
 	<li class="flex items-center gap-2"><span class="h-[2px] w-3.5 rounded-full bg-accent"></span>Jeden Monat zur Seite</li>
 </ul>
 
-</div>
-<dl class="kv border-t border-rule">
-	<div><dt>Jeden Monat zur Seite</dt><dd class="text-accent">{chf(plan.monthly)}</dd></div>
+
+<dl class="mt-4">
+	<div class="line"><dt class="k">Jeden Monat zur Seite</dt><dd class="v">{chf(plan.monthly)}</dd></div>
 	{#if target}
-		<div>
-			<dt>Soll Ende {monthName(target.month)} bereitliegen</dt>
-			<dd>{chf(target.total)}{#if target.undated}<small>Ohne {target.undated} Posten ohne Fälligkeit</small>{/if}</dd>
+		<div class="line">
+			<dt class="k">Soll Ende {monthName(target.month)} bereitliegen{#if target.undated}<small>Ohne {target.undated} Posten ohne Fälligkeit</small>{/if}</dt>
+			<dd class="v">{chf(target.total)}</dd>
 		</div>
 	{/if}
 	{#if peak.reservedDue > 0}
-		<div><dt>Teuerster Monat</dt><dd>{chf(peak.reservedDue)}<small>{monthName(peak.month)}</small></dd></div>
+		<div class="line"><dt class="k">Teuerster Monat<small>{monthName(peak.month)}</small></dt><dd class="v">{chf(peak.reservedDue)}</dd></div>
 	{/if}
 </dl>
 
-{#if dueMonths.length}
-	<ol class="border-t border-rule">
-		{#each dueMonths as m (m.month)}
-			<li class="grid gap-x-6 gap-y-1 border-b border-rule px-(--gutter) py-3 md:grid-cols-[7rem_1fr] md:py-2">
-				<span class="font-medium {isPast(m.month) ? 'soft' : ''}">{monthName(m.month)}</span>
-				<ul>
-					{#each m.due as d (d.item.id)}
-						<li class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-3 py-0.5 {isPast(m.month) ? 'soft' : ''}">
-							<span class="swatch" style="background: {color(d.item.categoryId)}"></span>
-							<span class="min-w-0">
-								<span class="block [overflow-wrap:anywhere]">{d.item.name}</span>
-								{#if !d.reserved || d.mine < d.total}
-									<span class="meta block">
-										{[d.mine < d.total ? `dein Anteil von ${chf(d.total)}` : null, d.reserved ? null : 'nicht in der Rückstellung'].filter(Boolean).join(', ')}
-									</span>
-								{/if}
-							</span>
-							<span class="num text-right">{chf(d.mine)}</span>
-						</li>
-					{/each}
-				</ul>
+{#each dueMonths as m (m.month)}
+	<h3 class="mt-6 text-[length:inherit] font-semibold {isPast(m.month) ? 'soft' : ''}">{monthName(m.month)}</h3>
+	<ul>
+		{#each m.due as d (d.item.id)}
+			<li class="line {isPast(m.month) ? 'soft' : ''}">
+				<span class="k flex items-center gap-3.5">
+					<span class="swatch" style="background: {color(d.item.categoryId)}"></span>
+					<span>
+						{d.item.name}
+						{#if !d.reserved || d.mine < d.total}
+							<small>{[d.mine < d.total ? `dein Anteil von ${chf(d.total)}` : null, d.reserved ? null : 'nicht in der Rückstellung'].filter(Boolean).join(', ')}</small>
+						{/if}
+					</span>
+				</span>
+				<span class="v num">{chf(d.mine)}</span>
 			</li>
 		{/each}
-	</ol>
-{/if}
+	</ul>
+{/each}
 
 {#if plan.undated.length}
-	<p class="meta px-(--gutter) py-3">
+	<p class="meta mt-4 max-w-[65ch]">
 		Ohne Fälligkeitsmonat, deshalb nicht im Kalender:
 		{plan.undated.map((u) => u.item.name).join(', ')}.
 		<a href="/posten" class="link">Monat ergänzen</a>

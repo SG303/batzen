@@ -29,13 +29,13 @@
 	}}
 />
 
-<aside class="pane detail pb-24 md:pb-0" aria-labelledby="detail-title">
-	<div class="ptop">
-		<button type="button" class="ib" onclick={onclose} aria-label="Schliessen">
-			<span class="phone"><ArrowLeft size={18} strokeWidth={1.75} /></span>
-			<span class="pc"><X size={16} strokeWidth={1.75} /></span>
+<aside class="detail" aria-labelledby="detail-title">
+	<div class="top mb-3">
+		<button type="button" class="ib -ml-3 md:order-last md:ml-0 md:-mr-3" onclick={onclose} aria-label="Schliessen">
+			<span class="phone"><ArrowLeft size={20} strokeWidth={1.75} /></span>
+			<span class="pc"><X size={18} strokeWidth={1.75} /></span>
 		</button>
-		<h2 id="detail-title" bind:this={heading} tabindex="-1" class="outline-none">{title}</h2>
+		<h2 id="detail-title" bind:this={heading} tabindex="-1" class="min-w-0 flex-1 text-[1.5rem]! outline-none md:text-[length:var(--text-h2)]!">{title}</h2>
 		<!-- On the PC the page header with its eye stays visible -->
 		<span class="phone"><PrivacyToggle /></span>
 	</div>

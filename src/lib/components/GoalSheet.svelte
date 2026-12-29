@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
-	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { addMonths, currentMonth, lastVersionUpTo, type Asset, type Goal } from '#lib/domain.ts';
 	import { toInput } from '#lib/money.ts';
@@ -79,21 +78,19 @@
 
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	<div class="fa bar">
-		<button class="btn btn-primary" disabled={!!goal && !dirty}>{goal ? 'Speichern' : 'Ziel erfassen'}</button>
-		{#if goal}
-			<button class="btn btn-danger" form="delete-entry"><Trash size={16} strokeWidth={1.75} />Löschen</button>
-		{:else}
-			<button type="button" class="btn" onclick={onclose}>Abbrechen</button>
-		{/if}
-	</div>
+	{#if !goal || dirty}
+		<div class="fa bar">
+			<button class="btn btn-primary">{goal ? 'Speichern' : 'Ziel erfassen'}</button>
+			{#if !goal}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
+		</div>
+	{/if}
 </form>
 
 {#if goal}
 	<form
 		method="post"
 		action="/planen?/deleteGoal"
-		id="delete-entry"
+		class="mt-6"
 		use:enhance={() =>
 			async ({ result, update }) => {
 				if (result.type === 'success') dirty = false;
@@ -102,5 +99,6 @@
 			}}
 	>
 		<input type="hidden" name="id" value={goal.id} />
+		<button class="textbtn del">Ziel löschen</button>
 	</form>
 {/if}

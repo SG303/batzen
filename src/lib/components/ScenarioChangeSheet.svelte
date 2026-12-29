@@ -256,6 +256,6 @@
 
 	<div class="fa bar">
 		<button class="btn btn-primary" disabled={!what || (!!change && !dirty)}>{change ? 'Speichern' : 'Änderung hinzufügen'}</button>
-		<button type="button" class="btn" onclick={onclose}>Abbrechen</button>
+		<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>
 	</div>
 </form>

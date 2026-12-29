@@ -71,7 +71,7 @@
 <div class="app" class:bare={chrome.focus}>
 	{#if !chrome.focus}
 		<div class="side">
-			<a href="/" class="ws" aria-label="Batzen, zur Übersicht"><Logo />Batzen</a>
+			<a href="/" class="brand" aria-label="Batzen, zur Übersicht"><Logo />Batzen</a>
 			<nav class="contents" aria-label="Hauptnavigation">
 				{#each nav as item (item.href)}
 					{@const Icon = item.icon}
@@ -88,7 +88,7 @@
 		</div>
 	{/if}
 
-	<main class="inset" id="inhalt" tabindex="-1" style="outline: none">
+	<main class="main" id="inhalt" tabindex="-1" style="outline: none">
 		{@render children()}
 	</main>
 </div>

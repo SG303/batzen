@@ -69,7 +69,7 @@
 	});
 </script>
 
-<div class={variant === 'asset' ? '' : 'two amt'}>
+<div class={variant === 'asset' ? '' : 'two'}>
 	<div>
 		<label class="label" for="{idPrefix}-amount">{variant === 'asset' ? 'Saldo in CHF' : 'Betrag in CHF'}</label>
 		<input

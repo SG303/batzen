@@ -3,13 +3,12 @@
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { guardUnsaved } from '#lib/unsaved.ts';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 	import {
 		currentMonth,
 		INCOME_TYPES,
+		MONTH_NAMES,
 		incomeMonthly,
-		dueLabel,
 		intervalLabel,
 		monthLabel,
 		stateAt,
@@ -22,6 +21,9 @@
 	import { forPeriod, prefs } from '#lib/prefs.svelte.ts';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import Head from '#lib/components/Head.svelte';
+	import Menu from '#lib/components/Menu.svelte';
+	import More from '#lib/components/More.svelte';
+	import PeriodSwitch from '#lib/components/PeriodSwitch.svelte';
 	import Detail from '#lib/components/Detail.svelte';
 	import ItemSheet from '#lib/components/ItemSheet.svelte';
 	import IncomeSheet from '#lib/components/IncomeSheet.svelte';
@@ -47,8 +49,12 @@
 	});
 	let sheetDirty = $state(false);
 
-	/** Folded categories */
-	let folded = $state<Record<number, boolean>>({});
+	/** Open categories. The one with the open entry opens too and stays so, for the way back to the list */
+	let opened = $state<Record<number, boolean>>({});
+	$effect.pre(() => {
+		const id = sheet?.type === 'item' ? (budget.items.find((i) => i.id === sheet.id)?.categoryId ?? sheet.category) : undefined;
+		if (id) untrack(() => (opened[id] = true));
+	});
 
 	const base = $derived(tab === 'income' ? '/posten?tab=einkommen' : '/posten');
 	const newHref = $derived(tab === 'income' ? '/posten?tab=einkommen&neu=1' : '/posten?neu=1');
@@ -81,13 +87,13 @@
 	const inactive = $derived(snapshot.items.filter((r) => !r.version));
 	const total = $derived(groups.reduce((a, g) => a + g.sum, 0));
 
-	const incomeGroups = $derived(
-		INCOME_TYPES.map((t) => ({
-			type: t,
-			rows: snapshot.incomes
+	/** Salaries first, in the order of the types */
+	const incomes = $derived(
+		INCOME_TYPES.flatMap((t) =>
+			snapshot.incomes
 				.filter((r) => r.source.type === t.value && r.version)
 				.map((r) => ({ ...r, value: incomeMonthly(r.version!) }))
-		})).filter((g) => g.rows.length)
+		)
 	);
 	const inactiveIncome = $derived(snapshot.incomes.filter((r) => !r.version));
 
@@ -98,115 +104,68 @@
 		sheet?.type === 'income' && sheet.id ? (budget.incomes.find((i) => i.id === sheet!.id) ?? null) : null
 	);
 
-	/** ", Sparen", with the asset it goes into if linked. */
-	function savingLabel(item: Item): string {
-		const asset = budget.assets.find((a) => a.id === item.assetId);
-		return asset ? `, Sparen in ${asset.name}` : ', Sparen';
-	}
-
 	const nextVersion = (versions: { from: string }[]) =>
 		versions.filter((v) => v.from > today).sort((a, b) => a.from.localeCompare(b.from))[0];
+
+	/** Only what tells this row apart: monthly and unshared costs need no second line */
+	function hint(r: (typeof groups)[number]['rows'][number]): string {
+		const v = r.version!;
+		const next = nextVersion(r.item.versions);
+		return [
+			v.interval === 'monthly' ? '' : `${intervalLabel(v.interval)}${v.interval === 'yearly' && v.dueMonth ? ` im ${MONTH_NAMES[v.dueMonth - 1]}` : ''}`,
+			next ? `ändert ab ${monthLabel(next.from)}` : ''
+		]
+			.filter(Boolean)
+			.join(', ');
+	}
 </script>
 
 <svelte:head><title>Posten · Batzen</title></svelte:head>
 
-{#snippet itemMeta(r: (typeof groups)[number]['rows'][number])}
-	{@const shared = r.version!.share < 100}
-	{@const upcoming = nextVersion(r.item.versions)}
-	<span class="m">
-		<span>
-			{r.item.kind === 'variable' ? 'ca. ' : ''}{chfExact(r.version!.amount)}
-			{intervalLabel(r.version!.interval)}{dueLabel(r.version!) ? `, ${dueLabel(r.version!)}` : ''}{shared ? `, geteilt, du ${r.version!.share} %` : ''}{r.item.kind ===
-			'saving'
-				? savingLabel(r.item)
-				: ''}{upcoming ? `, ändert ab ${monthLabel(upcoming.from, true)}` : ''}
-		</span>
-		{#if r.version!.note}<span>{r.version!.note}</span>{/if}
-	</span>
-{/snippet}
-
-<Head title="Posten">
-	<a href={newHref} class="btn {sheet ? '' : 'btn-primary'}">
-		<Plus size={18} strokeWidth={1.75} />{tab === 'costs' ? 'Neuer Posten' : 'Einkommen'}
-	</a>
-</Head>
-
-<div class="tb">
-	<Segmented
-		label="Ansicht"
-		options={[
-			{ value: 'costs', label: 'Ausgaben' },
-			{ value: 'income', label: 'Einkommen' }
-		]}
-		bind:value={tab}
-	/>
-	<span class="sp"></span>
-	{#if tab === 'costs'}
-		<div class="order-last md:order-none">
-			<Segmented
-				label="Anteil"
-				options={[
-					{ value: 'mine', label: 'Mein Anteil' },
-					{ value: 'total', label: 'Gesamt' }
-				]}
-				bind:value={prefs.share}
-			/>
-		</div>
-	{/if}
-	<Segmented
-		label="Zeitraum"
-		options={[
-			{ value: 'month', label: 'Monat' },
-			{ value: 'year', label: 'Jahr' }
-		]}
-		bind:value={prefs.period}
-	/>
-</div>
-
 <div class="spl" class:open={!!sheet}>
-	<div class="mainp">
+	<div class="mainp"><div class="page">
+		<Head title="Posten">
+			<a href={newHref} class="btn {sheet ? '' : 'btn-primary'}" data-sveltekit-reset="false">
+				<Plus size={18} strokeWidth={1.75} />{tab === 'costs' ? 'Neuer Posten' : 'Einkommen'}
+			</a>
+		</Head>
+		<div class="mt-3">
+			<Segmented label="Ansicht" options={[{ value: 'costs', label: 'Ausgaben' }, { value: 'income', label: 'Einkommen' }]} bind:value={tab} />
+		</div>
+
 		{#if tab === 'costs'}
-			<p class="total">
-				<span class="soft">{prefs.share === 'mine' ? 'Dein Anteil' : 'Total'} {prefs.period === 'year' ? 'pro Jahr' : 'pro Monat'}</span>
-				<b>{chf(forPeriod(total))}</b>
-			</p>
+			<div class="mt-8 mb-8 md:mt-12 md:mb-12">
+				<p class="mid">{chf(forPeriod(total))}</p>
+				<div class="mt-1 flex flex-wrap items-baseline gap-x-6">
+					<PeriodSwitch />
+					<Menu label={prefs.share === 'mine' ? 'mein Anteil' : 'gesamt'}>
+						<Segmented low label="Anteil" options={[{ value: 'mine', label: 'Mein Anteil' }, { value: 'total', label: 'Gesamt' }]} bind:value={prefs.share} />
+					</Menu>
+				</div>
+			</div>
 
 			{#each groups as g (g.category.id)}
-				{@const isOpen = !folded[g.category.id]}
-				<section aria-labelledby="cat-{g.category.id}">
-					<h2 class="fold"><button
-						type="button"
-						class="gh"
-						aria-expanded={isOpen}
-						onclick={() => (folded[g.category.id] = isOpen)}
-					>
-						<ChevronRight size={16} strokeWidth={1.75} class="chev" />
-						<span class="swatch" style="background: {catColor(g.category.color)}"></span>
-						<span class="min-w-0 flex-1" id="cat-{g.category.id}">{g.category.name} <span class="c">{g.rows.length}</span></span>
-						<span class="num">{chf(forPeriod(g.sum))}</span>
+				{@const isOpen = !!opened[g.category.id]}
+				<section class={isOpen ? 'mb-6' : ''} aria-labelledby="cat-{g.category.id}">
+					<h2 class="text-[length:inherit]! tracking-normal!"><button type="button" class="line tall" aria-expanded={isOpen} onclick={() => (opened[g.category.id] = !isOpen)}>
+						<span class="k flex items-center gap-3.5">
+							<span class="swatch" style="background: {catColor(g.category.color)}"></span>
+							<span id="cat-{g.category.id}">{g.category.name}</span>
+						</span>
+						<span class="v text-[length:var(--text-m)] font-normal soft">{chf(forPeriod(g.sum))}</span>
 					</button></h2>
 					{#if isOpen}
-						<ul>
+						<ul class="pl-[1.625rem]">
 							{#each g.rows as r (r.item.id)}
+								{@const on = sheet?.type === 'item' && sheet.id === r.item.id}
 								<li>
-									<a
-										href="/posten?posten={r.item.id}"
-										class="row sub"
-										class:on={sheet?.type === 'item' && sheet.id === r.item.id}
-										aria-current={sheet?.type === 'item' && sheet.id === r.item.id ? 'true' : undefined}
-										data-sveltekit-reset="false"
-									>
-										<span class="n">{r.item.name}</span>
-										{@render itemMeta(r)}
-										<span class="a num">{chf(forPeriod(r.value))}</span>
+									<a href="/posten?posten={r.item.id}" class="line" class:on aria-current={on ? 'true' : undefined} data-sveltekit-reset="false">
+										<span class="k">{r.item.name}{#if hint(r)}<small>{hint(r)}</small>{/if}</span>
+										<span class="v">{chf(forPeriod(r.value))}</span>
 									</a>
 								</li>
 							{:else}
-								<li>
-									<a href="/posten?neu=1&kategorie={g.category.id}" class="row sub" data-sveltekit-reset="false">
-										<span class="soft">Noch keine Posten. <span class="link">Posten hinzufügen</span></span>
-									</a>
-								</li>
+								<li><a href="/posten?neu=1&kategorie={g.category.id}" class="line soft" data-sveltekit-reset="false"><span class="k">Noch keine Posten. <span class="link">Hinzufügen</span></span></a></li>
 							{/each}
 						</ul>
 					{/if}
@@ -214,66 +173,40 @@
 			{/each}
 
 			{#if inactive.length}
-				<details>
-					<summary class="gh">
-						<ChevronRight size={16} strokeWidth={1.75} class="chev" />
-						<span class="flex-1">Nicht mehr aktiv <span class="c">{inactive.length}</span></span>
-					</summary>
+				<div class="mt-4"><More label="Nicht mehr aktiv ({inactive.length})">
 					<ul>
 						{#each inactive as r (r.item.id)}
 							{@const upcoming = nextVersion(r.item.versions)}
 							<li>
-								<a href="/posten?posten={r.item.id}" class="row sub" class:on={sheet?.type === 'item' && sheet.id === r.item.id} data-sveltekit-reset="false">
-									<span class="n">{r.item.name}</span>
-									<span class="m">
-										{upcoming ? `startet ${monthLabel(upcoming.from)}` : r.last ? `seit ${monthLabel(r.last.from)}` : 'ohne Betrag'}
-									</span>
+								<a href="/posten?posten={r.item.id}" class="line" class:on={sheet?.type === 'item' && sheet.id === r.item.id} data-sveltekit-reset="false">
+									<span class="k">{r.item.name}<small>{upcoming ? `startet ${monthLabel(upcoming.from)}` : r.last ? `seit ${monthLabel(r.last.from)}` : 'ohne Betrag'}</small></span>
 								</a>
 							</li>
 						{/each}
 					</ul>
-				</details>
+				</More></div>
 			{/if}
 		{:else}
-			{#each incomeGroups as g (g.type.value)}
-				<section>
-					<div class="gh"><h2>{g.type.label}</h2><span class="c">CHF {prefs.period === 'year' ? 'pro Jahr' : 'pro Monat'}</span></div>
-					<ul>
-						{#each g.rows as r (r.source.id)}
-							<li>
-								<a href="/posten?einkommen={r.source.id}" class="row" class:on={sheet?.type === 'income' && sheet.id === r.source.id} data-sveltekit-reset="false">
-									<span class="n">{r.source.name}</span>
-									<span class="m">
-										{chfExact(r.version!.amount)} {intervalLabel(r.version!.interval)}{r.version!.thirteenth ? ', 13 Mal im Jahr' : ''}{r.source.counted ? '' : ', nicht im Budget'}
-									</span>
-									<span class="a num">{chf(forPeriod(r.value))}</span>
-								</a>
-							</li>
-						{/each}
-					</ul>
-				</section>
+			<div class="mt-6"><PeriodSwitch low /></div>
+			{#each incomes as r (r.source.id)}
+				{@const on = sheet?.type === 'income' && sheet.id === r.source.id}
+				<a href="/posten?einkommen={r.source.id}" class="line" class:on aria-current={on ? 'true' : undefined} data-sveltekit-reset="false">
+					<span class="k">{r.source.name}<small>{chfExact(r.version!.amount)} {intervalLabel(r.version!.interval)}{r.version!.thirteenth ? ', 13 Mal im Jahr' : ''}{r.source.counted ? '' : ', nicht im Budget'}</small></span>
+					<span class="v num">{chf(forPeriod(r.value))}</span>
+				</a>
 			{:else}
-				<div class="empty">
-					<p class="read soft">Noch kein Einkommen erfasst. Mit deinem Lohn zeigt die Übersicht, was frei bleibt.</p>
+				<div class="mt-10">
+					<p class="read soft mb-5">Noch kein Einkommen erfasst. Mit deinem Lohn zeigt die Übersicht, was frei bleibt.</p>
 					<a href={newHref} class="btn">Einkommen erfassen</a>
 				</div>
 			{/each}
-
 			{#if inactiveIncome.length}
-				<details>
-					<summary class="gh">
-						<ChevronRight size={16} strokeWidth={1.75} class="chev" />
-						<span class="flex-1">Nicht mehr aktiv <span class="c">{inactiveIncome.length}</span></span>
-					</summary>
-					<ul>
-						{#each inactiveIncome as r (r.source.id)}
-							<li><a href="/posten?einkommen={r.source.id}" class="row" data-sveltekit-reset="false"><span class="n">{r.source.name}</span></a></li>
-						{/each}
-					</ul>
-				</details>
+				<div class="mt-8"><More label="Nicht mehr aktiv ({inactiveIncome.length})">
+					<ul>{#each inactiveIncome as r (r.source.id)}<li><a href="/posten?einkommen={r.source.id}" class="line" data-sveltekit-reset="false"><span class="k">{r.source.name}</span></a></li>{/each}</ul>
+				</More></div>
 			{/if}
 		{/if}
-	</div>
+	</div></div>
 
 	{#if sheet}
 		{#key `${sheet.type}-${sheet.id}`}

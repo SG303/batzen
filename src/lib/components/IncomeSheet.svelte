@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
 	import { here } from '#lib/action.ts';
-	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { countedByDefault, currentMonth, INCOME_TYPES, type IncomeSource, type IncomeType } from '#lib/domain.ts';
 	import { untrack } from 'svelte';
 	import AmountFields from './AmountFields.svelte';
 	import MonthField from './MonthField.svelte';
+	import Topic from './Topic.svelte';
 	import VersionEditor from './VersionEditor.svelte';
 
 	let {
@@ -55,6 +55,7 @@
 		};
 </script>
 
+{#snippet details()}
 <form
 	method="post"
 	action={source ? here('updateIncome') : here('createIncome')}
@@ -102,25 +103,19 @@
 
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	{#if !busy}
+	{#if !busy && (!source || touched)}
 		<div class="fa bar">
-			<button class="btn btn-primary" disabled={!!source && !touched}>{source ? 'Speichern' : 'Einkommen erfassen'}</button>
-			{#if source}
-				<button class="btn btn-danger" form="delete-entry"><Trash size={16} strokeWidth={1.75} />Löschen</button>
-			{:else}
-				<button type="button" class="btn" onclick={onclose}>Abbrechen</button>
-			{/if}
+			<button class="btn btn-primary">{source ? 'Speichern' : 'Einkommen erfassen'}</button>
+			{#if !source}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
 		</div>
 	{/if}
 </form>
+{/snippet}
 
-{#if source}
-	<VersionEditor variant="income" ownerId={source.id} versions={source.versions} bind:busy bind:dirty={amountDirty} />
-
+{#snippet remove()}
 	<form
 		method="post"
 		action="?/deleteIncome"
-		id="delete-entry"
 		use:enhance={() =>
 			async ({ result, update }) => {
 				if (result.type === 'success') clean();
@@ -128,6 +123,15 @@
 				onclose();
 			}}
 	>
-		<input type="hidden" name="id" value={source.id} />
+		<input type="hidden" name="id" value={source?.id} />
+		<button class="textbtn del">Einkommen löschen</button>
 	</form>
+{/snippet}
+
+{#if source}
+	<VersionEditor variant="income" ownerId={source.id} versions={source.versions} footer={remove} bind:busy bind:dirty={amountDirty}>
+		<Topic level={3} title="Angaben" answer={[INCOME_TYPES.find((t) => t.value === source.type)?.label, source.counted ? '' : 'nicht im Budget'].filter(Boolean).join(', ')}>{@render details()}</Topic>
+	</VersionEditor>
+{:else}
+	{@render details()}
 {/if}

@@ -2,11 +2,12 @@
 	import { notify } from '#lib/messages.svelte.ts';
 	import { here } from '#lib/action.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import Pencil from '@lucide/svelte/icons/pencil';
-	import Trash from '@lucide/svelte/icons/trash-2';
+	import { tick, type Snippet } from 'svelte';
 	import {
 		currentMonth,
 		dueLabel,
+		incomeMonthly,
+		versionMonthly,
 		intervalLabel,
 		monthLabel,
 		versionAt,
@@ -14,9 +15,10 @@
 		type IncomeVersion,
 		type ItemVersion
 	} from '#lib/domain.ts';
-	import { chfExact } from '#lib/money.ts';
+	import { chf, chfExact } from '#lib/money.ts';
 	import AmountFields from './AmountFields.svelte';
 	import MonthField from './MonthField.svelte';
+	import Topic from './Topic.svelte';
 
 	/**
 	 * The amount history of a cost, income or asset balance. Every row applies from its month
@@ -26,9 +28,15 @@
 		variant,
 		ownerId,
 		versions,
+		children,
+		footer,
 		busy = $bindable(false),
 		dirty = $bindable(false)
 	}: {
+		/** Shown between the amount that applies today and the history */
+		children?: Snippet;
+		/** Beside the button that ends it */
+		footer?: Snippet;
 		/** An amount is being entered */
 		busy?: boolean;
 		/** ... and something was typed or chosen */
@@ -42,6 +50,7 @@
 	let mode = $state<Mode | null>(null);
 	let from = $state(currentMonth());
 	let error = $state('');
+	let top: HTMLElement;
 
 	$effect(() => {
 		busy = mode !== null;
@@ -62,6 +71,13 @@
 		dirty = false;
 		error = '';
 		from = next?.kind === 'edit' ? next.version.from : currentMonth();
+		// The form replaces the amount at the top, the button that opened it may be far below
+		if (next) {
+			tick().then(() => {
+				top.scrollIntoView({ block: 'nearest' });
+				top.querySelector<HTMLElement>('select, input:not([type=hidden])')?.focus();
+			});
+		}
 	}
 
 	function describe(v: ItemVersion | IncomeVersion | AssetVersion): string {
@@ -96,84 +112,91 @@
 			if (mode?.kind === 'edit' && mode.version.id === id) open(null);
 			await update({ reset: false });
 		};
+
+	/** What it means per month for me; the balance for an asset */
+	const figure = $derived.by(() => {
+		if (!active || active.ended) return null;
+		if ('balance' in active) return chf(active.balance);
+		return chf('thirteenth' in active ? incomeMonthly(active) : versionMonthly(active).mine);
+	});
 </script>
 
-<div class="gh"><h3>Verlauf</h3><span class="c">{variant === 'asset' ? 'Saldo' : 'Betrag'} in CHF</span></div>
+<section bind:this={top}>
+	{#if mode}
+		<form method="post" action={saveAction} use:enhance={save} oninput={() => (dirty = true)} class="fm">
+			<input type="hidden" name={ownerField} value={ownerId} />
+			{#if mode.kind === 'edit'}<input type="hidden" name="versionId" value={mode.version.id} />{/if}
+			{#if mode.kind === 'end' || (mode.kind === 'edit' && mode.version.ended)}
+				<input type="hidden" name="ended" value="1" />
+			{/if}
 
-{#if mode}
-	<form method="post" action={saveAction} use:enhance={save} oninput={() => (dirty = true)} class="fm border-b border-rule">
-		<input type="hidden" name={ownerField} value={ownerId} />
-		{#if mode.kind === 'edit'}<input type="hidden" name="versionId" value={mode.version.id} />{/if}
-		{#if mode.kind === 'end' || (mode.kind === 'edit' && mode.version.ended)}
-			<input type="hidden" name="ended" value="1" />
-		{/if}
+			<MonthField name="from" id="version-from" label={mode.kind === 'end' ? endFrom : 'Gilt ab'} bind:value={from} />
 
-		<MonthField name="from" id="version-from" label={mode.kind === 'end' ? endFrom : 'Gilt ab'} bind:value={from} />
+			{#if mode.kind === 'new' || (mode.kind === 'edit' && !mode.version.ended)}
+				{@const base = mode.kind === 'edit' ? mode.version : (active ?? sorted[0])}
+				{#key mode.kind === 'edit' ? mode.version.id : mode.kind}
+					<div>
+						<AmountFields
+							{variant}
+							idPrefix="version"
+							amount={base && !base.ended ? ('balance' in base ? base.balance : base.amount) : 0}
+							interval={base && 'interval' in base ? base.interval : undefined}
+							share={base && 'share' in base ? base.share : 100}
+							thirteenth={base && 'thirteenth' in base ? base.thirteenth : false}
+							dueMonth={base && 'dueMonth' in base ? base.dueMonth : null}
+							note={base && 'note' in base ? base.note : null}
+							notes
+						/>
+					</div>
+				{/key}
+			{/if}
 
-		{#if mode.kind === 'new' || (mode.kind === 'edit' && !mode.version.ended)}
-			{@const base = mode.kind === 'edit' ? mode.version : (active ?? sorted[0])}
-			{#key mode.kind === 'edit' ? mode.version.id : mode.kind}
-				<div>
-					<AmountFields
-						{variant}
-						idPrefix="version"
-						amount={base && !base.ended ? ('balance' in base ? base.balance : base.amount) : 0}
-						interval={base && 'interval' in base ? base.interval : undefined}
-						share={base && 'share' in base ? base.share : 100}
-						thirteenth={base && 'thirteenth' in base ? base.thirteenth : false}
-						dueMonth={base && 'dueMonth' in base ? base.dueMonth : null}
-						note={base && 'note' in base ? base.note : null}
-						notes
-					/>
-				</div>
-			{/key}
-		{/if}
+			{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-		{#if error}<p class="err" role="alert">{error}</p>{/if}
-
-		<div class="fa bar">
-			<button class="btn btn-primary">{mode.kind === 'end' ? endWord : 'Speichern'}</button>
-			<button type="button" class="btn" onclick={() => open(null)}>Abbrechen</button>
-		</div>
-	</form>
-{:else}
-	<div class="fa px-(--gutter) pt-3">
-		<button type="button" class="btn" onclick={() => open({ kind: 'new' })}>
-			{variant === 'asset' ? 'Neuer Saldo' : 'Neuer Betrag'}
-		</button>
-		{#if active}
-			<button type="button" class="btn" onclick={() => open({ kind: 'end' })}>{endWord}</button>
-		{/if}
-	</div>
-{/if}
-
-<ol class="mt-2">
-	{#each sorted as v (v.id)}
-		<li class="flex items-center gap-1 border-b border-rule py-1.5 pr-2 pl-(--gutter)">
-			<div class="min-w-0 flex-1">
-				<div class={v === active ? 'font-semibold' : ''}>
-					ab {monthLabel(v.from)}{#if v === active}<span class="font-normal soft">, gilt heute</span>{/if}
-				</div>
-				<div class="meta">{describe(v)}</div>
-				{#if 'note' in v && v.note}<div class="meta whitespace-pre-line text-ink!">{v.note}</div>{/if}
+			<div class="fa bar">
+				<button class="btn btn-primary">{mode.kind === 'end' ? endWord : 'Speichern'}</button>
+				<button type="button" class="textbtn" onclick={() => open(null)}>Abbrechen</button>
+				{#if mode.kind === 'edit' && versions.length > 1}
+					<button class="textbtn del ml-auto" form="delete-version">Eintrag löschen</button>
+				{/if}
 			</div>
-			<button type="button" class="ib" aria-label="Eintrag ab {monthLabel(v.from)} bearbeiten" onclick={() => open({ kind: 'edit', version: v })}>
-				<Pencil size={16} strokeWidth={1.75} />
-			</button>
-			<form method="post" action={deleteAction} use:enhance={remove(v.id)}>
-				<input type="hidden" name="id" value={v.id} />
-				<button
-					class="ib hover:text-critical"
-					aria-label="Eintrag ab {monthLabel(v.from)} löschen"
-					disabled={versions.length === 1}
-					title={versions.length === 1 ? 'Der letzte Eintrag kann nicht gelöscht werden' : undefined}
-				>
-					<Trash size={16} strokeWidth={1.75} />
-				</button>
+		</form>
+		{#if mode.kind === 'edit'}
+			<form method="post" id="delete-version" action={deleteAction} use:enhance={remove(mode.version.id)}>
+				<input type="hidden" name="id" value={mode.version.id} />
 			</form>
-		</li>
-	{/each}
-</ol>
-<p class="meta px-(--gutter) py-3">
-	Jeder Eintrag gilt ab seinem Monat bis zum nächsten. Ältere Einträge kannst du jederzeit nachtragen.
-</p>
+		{/if}
+	{:else}
+		{#if figure !== null && active}
+			<p class="mid">{figure}</p>
+			<p class="soft mt-1">
+				{variant === 'asset' ? `Saldo von ${monthLabel(active.from)}` : 'share' in active && active.share < 100 ? 'für dich im Monat' : 'im Monat'}
+			</p>
+			{#if variant !== 'asset'}<p class="mt-3">{describe(active)}</p>{/if}
+			{#if 'note' in active && active.note}<p class="soft mt-1 whitespace-pre-line">{active.note}</p>{/if}
+		{:else}
+			<p class="soft">Heute gilt {variant === 'asset' ? 'kein Saldo' : 'kein Betrag'}.</p>
+		{/if}
+		<button type="button" class="btn mt-4" onclick={() => open({ kind: 'new' })}>{variant === 'asset' ? 'Neuer Saldo' : 'Neuer Betrag'}</button>
+	{/if}
+</section>
+
+<div class="mt-6">
+	{@render children?.()}
+	<Topic level={3} title="Verlauf" answer={versions.length === 1 ? '1 Eintrag' : `${versions.length} Einträge`}>
+		{#each sorted as v (v.id)}
+			<button type="button" class="line" aria-label="Eintrag ab {monthLabel(v.from)} bearbeiten" onclick={() => open({ kind: 'edit', version: v })}>
+				<span class="k">
+					ab {monthLabel(v.from)}<small>{describe(v)}</small>
+					{#if 'note' in v && v.note}<small class="whitespace-pre-line">{v.note}</small>{/if}
+				</span>
+			</button>
+		{/each}
+		<p class="meta mt-2">Jeder Eintrag gilt ab seinem Monat bis zum nächsten. Ältere kannst du nachtragen.</p>
+	</Topic>
+</div>
+
+<div class="fa mt-3">
+	{#if active && !mode}<button type="button" class="textbtn" onclick={() => open({ kind: 'end' })}>{endWord}</button>{/if}
+	{@render footer?.()}
+</div>

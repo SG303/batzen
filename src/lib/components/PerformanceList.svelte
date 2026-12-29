@@ -14,10 +14,9 @@
 </script>
 
 {#snippet row(name: string, change: number, paidIn: number, market: number, strong = false)}
-	<li class="row">
-		<span class="n {strong ? 'font-semibold!' : ''}">{name}</span>
-		<span class="m">Saldo {chfDelta(change)}, eingezahlt {chf(paidIn)}</span>
-		<span class="a num {strong ? 'font-semibold' : ''}">{chfDelta(market)}</span>
+	<li class="line {strong ? 'font-semibold' : ''}">
+		<span class="k">{name}<small>Saldo {chfDelta(change)}, eingezahlt {chf(paidIn)}</small></span>
+		<span class="v num">{chfDelta(market)}</span>
 	</li>
 {/snippet}
 
@@ -29,7 +28,7 @@
 		{@render row('Zusammen', total.change, total.paidIn, total.market, true)}
 	{/if}
 </ul>
-<p class="meta px-(--gutter) py-3">
-	Markt ist die Veränderung des Saldos ohne deine Einzahlungen: Zinsen, Dividenden, Kursgewinne und
-	-verluste, abzüglich Gebühren.
+<p class="meta mt-2 max-w-[65ch]">
+	Der Betrag rechts ist der Markt: die Veränderung des Saldos ohne deine Einzahlungen, also Zinsen, Dividenden,
+	Kursgewinne und -verluste, abzüglich Gebühren.
 </p>

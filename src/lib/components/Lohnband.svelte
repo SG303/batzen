@@ -46,13 +46,6 @@
 
 	const activeSegment = $derived(segments.find((s) => s.key === active) ?? null);
 
-	// Only label segments that comfortably fit their text below the band.
-	// The free amount is always labelled at the right edge; keep clear of it.
-	const freeLabel = $derived(!over && free > 0);
-	const labelled = $derived(
-		segments.filter((s) => s.w * width >= Math.max(s.name.length * 7.4, 44) + 8 && (!freeLabel || s.left * width + s.name.length * 6.8 < width - 48))
-	);
-
 	function pick(e: PointerEvent) {
 		const x = (e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left) / width;
 		const s = segments.find((s) => x >= s.left && x < s.left + s.w);
@@ -78,7 +71,7 @@
 	<!-- One target for the whole band: small categories are too thin to hit. Pointer or arrow keys pick one. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 	<div
-		class="flex h-12 gap-[2px]"
+		class="flex h-9 gap-[2px]"
 		role="group"
 		tabindex="0"
 		aria-label="Aufteilung des Einkommens: {segments.map((s) => `${s.name} CHF ${chf(forPeriod(s.value))}, ${percent(s.value, income)}`).join('; ')}"
@@ -94,7 +87,7 @@
 				style="width: {s.w * 100}%; background: {s.color}"
 			></span>
 		{/each}
-		{#if freeLabel}<span class="min-w-[3px] flex-1 rounded-[2px] rounded-r-[8px] border-[1.5px] border-dashed border-rule-strong"></span>{/if}
+		{#if free > 0}<span class="min-w-[3px] flex-1 rounded-[2px] rounded-r-[8px] bg-sunken"></span>{/if}
 	</div>
 
 	{#if over}
@@ -111,31 +104,11 @@
 			style="left: clamp(110px, {tipX}px, calc(100% - 110px))"
 			role="tooltip"
 		>
-			<div class="text-[1.0625rem] font-semibold">CHF {chf(forPeriod(activeSegment.value))}</div>
-			<div class="flex items-center gap-2 text-[0.8125rem] text-ink-2">
+			<div class="font-semibold">CHF {chf(forPeriod(activeSegment.value))}</div>
+			<div class="flex items-center gap-2 meta">
 				<span class="h-[2px] w-3 rounded-full" style="background: {activeSegment.color}"></span>
 				{activeSegment.name}, {percent(activeSegment.value, income)}
 			</div>
 		</div>
 	{/if}
-
-	<div class="relative mt-2 h-9 text-[length:var(--text-xs)]" aria-hidden="true">
-		{#each labelled as s (s.key)}
-			<div class="absolute top-0 pr-2" style="left: {s.left * 100}%; max-width: {s.w * 100}%">
-				<div class="truncate text-ink-2">{s.name}</div>
-				<div class="num text-[length:var(--text-s)] font-semibold">{chf(forPeriod(s.value))}</div>
-			</div>
-		{/each}
-		{#if freeLabel}
-			<div class="absolute top-0 right-0 text-right">
-				<div class="text-ink-2">frei</div>
-				<div class="num text-[length:var(--text-s)] font-semibold text-accent">{chf(forPeriod(free))}</div>
-			</div>
-		{/if}
-		{#if over}
-			<div class="absolute top-0 text-ink-2" style="left: {(income / scale) * 100}%; transform: translateX(-100%)">
-				<div class="pr-2 text-right">Einkommen</div>
-			</div>
-		{/if}
-	</div>
 </div>
