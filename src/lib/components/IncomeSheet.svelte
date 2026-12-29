@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
 	import { here } from '#lib/action.ts';
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { enhance, type SubmitFunction } from '#lib/enhance.ts';
 	import { countedByDefault, currentMonth, INCOME_TYPES, type IncomeSource, type IncomeType } from '#lib/domain.ts';
 	import { untrack } from 'svelte';
 	import AmountFields from './AmountFields.svelte';

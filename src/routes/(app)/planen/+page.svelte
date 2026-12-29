@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { confirmDiscard, guardUnsaved } from '#lib/unsaved.ts';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import Plus from '@lucide/svelte/icons/plus';
 	import {
 		compareScenario,

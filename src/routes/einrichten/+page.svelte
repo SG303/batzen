@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import AuthShell from '#lib/components/AuthShell.svelte';
 	import type { PageProps } from './$types';
 	import { messageText, useTexts } from '#lib/i18n/index.ts';

@@ -4,7 +4,7 @@
 	import Topic from '#lib/components/Topic.svelte';
 	import Head from '#lib/components/Head.svelte';
 	import PrivacyToggle from '#lib/components/PrivacyToggle.svelte';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { guardUnsaved } from '#lib/unsaved.ts';
 	import { onDestroy, tick } from 'svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';

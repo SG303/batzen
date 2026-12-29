@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { goto } from '$app/navigation';
 	import Menu from '#lib/components/Menu.svelte';
 	import Topic from '#lib/components/Topic.svelte';

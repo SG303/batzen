@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { enhance, type SubmitFunction } from '#lib/enhance.ts';
 	import { addMonths, currentMonth, lastVersionUpTo, type Asset, type Goal } from '#lib/domain.ts';
 	import { toInput } from '#lib/money.ts';
 	import { untrack } from 'svelte';

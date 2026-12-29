@@ -17,6 +17,7 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- A quick double click on a button such as "Posten erfassen" or "Check-in abschliessen" saved the entry twice. It is now saved once.
 - With an expired login the export saved the login page as a file. It now asks for the login first.
 - When a check-in note could not be saved, the app left the page and the text was gone. It now stays.
 

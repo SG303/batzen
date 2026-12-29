@@ -90,12 +90,6 @@ export async function ensureLogin(): Promise<boolean> {
 	return user?.id === pageUser().id || login(user?.username ?? null);
 }
 
-/** The same content sent to the same address: a double click */
-function fingerprint(url: URL, body: unknown): string {
-	const fields = body instanceof FormData || body instanceof URLSearchParams ? [...body] : [String(body)];
-	return JSON.stringify([url.href, fields], (_, v) => (v instanceof File ? [v.name, v.size, v.lastModified] : v));
-}
-
 /** What a form action or the undo gets when the login is put off: a failure, so everything stays as it is */
 function putOff(headers: Headers): Response {
 	const failure = { type: 'failure', status: 401, data: '[{"error":1},{"code":2},"signedOut"]' };
@@ -110,8 +104,6 @@ export function guardRequests(user: () => User): () => void {
 	const original = window.fetch;
 	send = (...args) => original(...args);
 	pageUser = user;
-	/** Requests on the way, by content; gives the answer if it needed a login */
-	const underway = new Map<string, Promise<Response | null>>();
 
 	const guarded: typeof fetch = async (input, init = {}) => {
 		if (input instanceof Request || !isChange(init.method)) return original(input, init);
@@ -121,34 +113,12 @@ export function guardRequests(user: () => User): () => void {
 		const headers = new Headers(init.headers);
 		headers.set(USER_HEADER, String(user().id));
 
-		const key = fingerprint(url, init.body);
-		const twin = underway.get(key);
-		let done: (answer: Response | null) => void = () => {};
-		const mine = new Promise<Response | null>((resolve) => (done = resolve));
-		underway.set(key, mine);
-		let shared: Response | null = null;
-		try {
-			// Of a double click only the first one is sent again after the login
-			shared = (await twin) ?? null;
-			if (shared) return shared.clone();
-
-			let response = await original(url, { ...init, headers });
-			let retried = false;
-			for (;;) {
-				const refused = response.status === 401 ? ((await response.clone().json().catch(() => null)) as SignedOut | null) : null;
-				if (refused?.code !== 'signedOut') break;
-				retried = true;
-				if (!(await login(refused.other))) {
-					response = putOff(headers);
-					break;
-				}
-				response = await original(url, { ...init, headers });
-			}
-			if (retried) shared = response.clone();
-			return response;
-		} finally {
-			done(shared);
-			if (underway.get(key) === mine) underway.delete(key);
+		let response = await original(url, { ...init, headers });
+		for (;;) {
+			const refused = response.status === 401 ? ((await response.clone().json().catch(() => null)) as SignedOut | null) : null;
+			if (refused?.code !== 'signedOut') return response;
+			if (!(await login(refused.other))) return putOff(headers);
+			response = await original(url, { ...init, headers });
 		}
 	};
 	window.fetch = guarded;
