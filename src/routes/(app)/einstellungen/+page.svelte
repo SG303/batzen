@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
 	import { untrack } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import ArrowUp from '@lucide/svelte/icons/chevron-up';
 	import ArrowDown from '@lucide/svelte/icons/chevron-down';
 	import Trash from '@lucide/svelte/icons/trash-2';
@@ -115,7 +115,7 @@
 						/>
 					</form>
 					<span class="meta mr-2 pl-9 sm:pl-0">{t.settings.itemCount(itemCount(c.id))}</span>
-					<form method="post" action="?/moveCategory" use:enhance class="flex">
+					<form method="post" action="?/moveCategory" data-repeat use:enhance class="flex">
 						<input type="hidden" name="id" value={c.id} />
 						<button name="direction" value="up" class="ib" disabled={i === 0} aria-label={t.settings.up}><ArrowUp size={18} strokeWidth={1.75} /></button>
 						<button name="direction" value="down" class="ib" disabled={i === categories.length - 1} aria-label={t.settings.down}><ArrowDown size={18} strokeWidth={1.75} /></button>

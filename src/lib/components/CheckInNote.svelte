@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { notify } from '#lib/messages.svelte.ts';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { invalidateAll } from '$app/navigation';
 	import { guardUnsaved } from '#lib/unsaved.ts';
 	import { type CheckIn } from '#lib/domain.ts';
