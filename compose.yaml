@@ -10,13 +10,22 @@ services:
       BACKUP_HOUR: ${BACKUP_HOUR:-3}
       BACKUP_KEEP: ${BACKUP_KEEP:-30}
     ports:
-      - '3000:3000'
+      # Set HOST_PORT in .env to use another port on the server
+      - '${HOST_PORT:-3000}:3000'
     volumes:
       - batzen-data:/data
       # Nightly backups and the copies taken before an update changes the database. Set
       # BACKUP_PATH in .env to a folder on another device (e.g. a NAS mount like
       # /mnt/nas/batzen); without it they go to the volume "batzen-backups".
       - ${BACKUP_PATH:-batzen-backups}:/backups
+    # The app only writes to /data and /backups. Everything else is read-only, and it runs without
+    # any special rights.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   batzen-data:

@@ -54,6 +54,7 @@ npm run check        # type check
 npm test             # unit tests (Vitest)
 npx playwright install chromium  # once, for browser tests
 npm run test:e2e     # browser regression tests (isolated in-memory database)
+scripts/docker-smoke.sh  # builds the image, starts it with compose.yaml and checks it (own project and volumes)
 ```
 
 The database lives in `data/batzen.db` (override with `DATABASE_PATH`). Before a migration changes it, a copy goes to `data/backups/` (or to `BACKUP_DIR` if set). Migrations in `drizzle/` run automatically on startup. Sample data can be loaded under Settings.
@@ -72,6 +73,8 @@ Every release is published as a Docker image to `ghcr.io/sg303/batzen` (tags `<v
 docker compose pull && docker compose up -d   # serves on port 3000, data in the volume "batzen-data"
 ```
 
+To use another port on the server, put e.g. `HOST_PORT=8080` into a file `.env` next to `compose.yaml`. The container runs hardened: its file system is read-only except for `/data`, `/backups` and a temporary `/tmp`, and it has no special rights (`cap_drop`, `no-new-privileges`). If your `compose.yaml` is from 0.2.5 or older, copy the current one to get this; new images alone do not change it. Data and backups stay where they are.
+
 `compose.yaml` runs the release it belongs to, so the server stays on that version until you change it. To update, put the new version, e.g. `BATZEN_TAG=0.3.0`, into a file `.env` next to `compose.yaml` (or copy the current `compose.yaml`) and run the same command again. The same way, `BATZEN_TAG=0.1.0` goes back to an earlier version, and `BATZEN_TAG=0.3` follows the newest 0.3.x. The old tags `latest` and `sha-<commit>` still exist but are no longer updated. Before an update changes the database, the app writes a copy to `/backups/batzen-before-update-<date>T<time>.db` and keeps the newest 5 (see [Restore](#restore)).
 
 The app checks its settings at startup. With an invalid one it does not start, and `docker compose logs batzen` names the setting and what is allowed. All settings are listed in [`.env.example`](.env.example).
@@ -79,6 +82,8 @@ The app checks its settings at startup. With an invalid one it does not start, a
 To build the image from a checkout instead: `docker compose -f compose.yaml -f compose.build.yaml up -d --build`.
 
 On first start the app asks you to create an account. The login keeps other people in your network out; it is not meant for the open internet. Run the app only inside a private network (e.g. Tailscale).
+
+For monitoring, `GET /api/health` needs no login and answers `{"status":"ok","version":"1.2.3"}`, or status 503 when the database does not respond. The container health check uses it too.
 
 Forgot your password? This sets a new random one and prints it:
 
@@ -100,7 +105,7 @@ Batzen follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and ke
 
 ## Automation
 
-- **CI** (`.github/workflows/ci.yml`): every push and pull request runs the type check and the tests, builds the image and starts it once (it must turn healthy and serve the setup page). On `main` a new version in `package.json` is released; without one nothing is published.
+- **CI** (`.github/workflows/ci.yml`): every push and pull request runs the type check and the tests, builds the image and runs [`scripts/docker-smoke.sh`](scripts/docker-smoke.sh) with it (see [Development](#development)). On `main` a new version in `package.json` is released; without one nothing is published.
 - **Dependabot** (`.github/dependabot.yml`): checks npm packages, the base image and the GitHub Actions every Sunday evening. Minor and patch updates are merged automatically once the required checks pass (`.github/workflows/dependabot-auto-merge.yml`). They reach the server with the next release. Major updates stay open as pull requests and need a manual look.
 
 ## Backups

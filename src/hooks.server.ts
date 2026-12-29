@@ -15,8 +15,11 @@ export const handleError: HandleServerError = ({ kind, error, event }) => {
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-/** Pages reachable without a session. Static files are served before this hook runs. */
-const PUBLIC = new Set(['/anmelden', '/einrichten']);
+/** Must answer even when the database does not, so its requests skip the session lookup. */
+const HEALTH = '/api/health';
+
+/** Paths reachable without a session. Static files are served before this hook runs. */
+const PUBLIC = new Set(['/anmelden', '/einrichten', HEALTH]);
 
 /**
  * Sent with every response from the app (the Content-Security-Policy is configured in vite.config.ts).
@@ -57,10 +60,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.theme = theme;
 	event.locals.privacy = event.cookies.get(PRIVACY_COOKIE) === '1';
 
-	const token = event.cookies.get(SESSION_COOKIE);
-	event.locals.user = token ? validateSession(token) : null;
-
 	const path = event.url.pathname.replace(/\/?__data\.json$/, '') || '/';
+	const token = event.cookies.get(SESSION_COOKIE);
+	event.locals.user = token && path !== HEALTH ? validateSession(token) : null;
+
 	if (!event.locals.user && !PUBLIC.has(path)) {
 		redirect(303, hasUsers() ? `/anmelden${returnTo(event.url)}` : '/einrichten');
 	}
