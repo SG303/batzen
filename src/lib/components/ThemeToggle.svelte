@@ -1,26 +1,20 @@
 <script lang="ts">
 	import Sun from '@lucide/svelte/icons/sun';
 	import Moon from '@lucide/svelte/icons/moon';
-	import { applyTheme, effectiveTheme, type Theme } from '#lib/theme.ts';
+	import { effectiveTheme } from '#lib/theme.ts';
+	import { setTheme, theme } from '#lib/theme.svelte.ts';
 	import { onMount } from 'svelte';
 
-	let { theme }: { theme: Theme } = $props();
-
-	// Server only knows the cookie; resolve "system" once mounted.
-	let override = $state<boolean | null>(null);
-	const dark = $derived(override ?? theme === 'dark');
-	onMount(() => (override = effectiveTheme(theme) === 'dark'));
-
-	function toggle() {
-		override = !dark;
-		applyTheme(override ? 'dark' : 'light');
-	}
+	// The server only knows the cookie; "system" is resolved once mounted.
+	let mounted = $state(false);
+	const dark = $derived(mounted ? effectiveTheme(theme.value) === 'dark' : theme.value === 'dark');
+	onMount(() => (mounted = true));
 </script>
 
 <button
 	type="button"
-	onclick={toggle}
-	class="grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-sunken hover:text-ink"
+	onclick={() => setTheme(dark ? 'light' : 'dark')}
+	class="ib"
 	aria-label={dark ? 'Helles Design verwenden' : 'Dunkles Design verwenden'}
 	title={dark ? 'Hell' : 'Dunkel'}
 >

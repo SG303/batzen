@@ -9,20 +9,20 @@
 	const next = $derived(years.includes(year + 1) ? year + 1 : null);
 </script>
 
-<div class="inline-flex items-center gap-0.5" aria-label="Jahr wählen" role="group">
+<div class="-ml-3 inline-flex items-center md:-ml-2" aria-label="Jahr wählen" role="group">
 	{#if prev}
-		<a href={href(prev)} class="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-sunken hover:text-ink" aria-label="Jahr {prev}" data-sveltekit-reset="false">
+		<a href={href(prev)} class="ib" aria-label="Jahr {prev}" data-sveltekit-reset="false">
 			<ChevronLeft size={18} />
 		</a>
 	{:else}
-		<span class="grid size-9 place-items-center text-rule-strong" aria-hidden="true"><ChevronLeft size={18} /></span>
+		<span class="ib opacity-35" aria-hidden="true"><ChevronLeft size={18} /></span>
 	{/if}
-	<span class="min-w-[3.5rem] text-center text-[1.0625rem] font-semibold num" aria-live="polite">{year}</span>
+	<span class="font-semibold num" aria-live="polite">{year}</span>
 	{#if next}
-		<a href={href(next)} class="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-sunken hover:text-ink" aria-label="Jahr {next}" data-sveltekit-reset="false">
+		<a href={href(next)} class="ib" aria-label="Jahr {next}" data-sveltekit-reset="false">
 			<ChevronRight size={18} />
 		</a>
 	{:else}
-		<span class="grid size-9 place-items-center text-rule-strong" aria-hidden="true"><ChevronRight size={18} /></span>
+		<span class="ib opacity-35" aria-hidden="true"><ChevronRight size={18} /></span>
 	{/if}
 </div>

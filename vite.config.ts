@@ -8,6 +8,10 @@ import { defineConfig } from 'vitest/config';
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 
 export default defineConfig({
+	build: {
+		// Vite embeds small files as data: URLs, which the Content-Security-Policy refuses for fonts
+		assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined)
+	},
 	define: {
 		__APP_VERSION__: JSON.stringify(version),
 		__APP_COMMIT__: JSON.stringify((process.env.COMMIT ?? '').slice(0, 7))

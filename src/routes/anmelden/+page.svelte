@@ -3,13 +3,13 @@
 	import AuthShell from '#lib/components/AuthShell.svelte';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { form }: PageProps = $props();
 	let pending = $state(false);
 </script>
 
 <svelte:head><title>Anmelden · Batzen</title></svelte:head>
 
-<AuthShell theme={data.theme} title="Batzen" intro="Melde dich an, um deine Zahlen zu sehen.">
+<AuthShell title="Anmelden" intro="Melde dich an, um deine Zahlen zu sehen.">
 	<form
 		method="post"
 		class="space-y-5"
@@ -57,7 +57,7 @@
 		</div>
 
 		{#if form?.error}
-			<p class="text-[0.9375rem] text-critical" role="alert">{form.error}</p>
+			<p class="err" role="alert">{form.error}</p>
 		{/if}
 
 		<button class="btn btn-primary w-full" disabled={pending}>Anmelden</button>
