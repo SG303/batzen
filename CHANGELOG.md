@@ -4,9 +4,12 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-29
+
 ### Changed
 
 - Docker images are now published only for releases, as `<version>` (e.g. `0.3.0`) and `<major.minor>` (e.g. `0.3`, always the newest 0.3.x). The tag `latest` is no longer updated and there are no new `sha-…` tags; existing tags stay available. If your `.env` has `BATZEN_TAG=latest`, set a version instead, otherwise you get no more updates.
+- Updated the libraries the app is built on, including SQLite (via better-sqlite3 13.2) and SvelteKit 3.5. No changes to features or stored data.
 
 ## [0.2.4] - 2026-11-15
 
@@ -59,7 +62,8 @@ First versioned release. The app already covered:
 - Privacy mode, light and dark theme
 - The current version at the bottom of every page
 
-[Unreleased]: https://github.com/SG303/batzen/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/SG303/batzen/compare/v0.2.5...HEAD
+[0.2.5]: https://github.com/SG303/batzen/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/SG303/batzen/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/SG303/batzen/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/SG303/batzen/compare/v0.2.1...v0.2.2
