@@ -101,6 +101,13 @@ post '/einstellungen?/backup' ''
 compose exec -T batzen sh -c 'ls /backups' | grep -Eq '^batzen-[0-9-]{10}\.db$' || fail "no backup in /backups"
 echo "ok: saves data and writes a backup"
 
+key="$(curl -fsS -b "$JAR" -H "Origin: $URL" -H 'Accept: application/json' -H 'x-sveltekit-action: true' --data 'name=smoke' "$URL/einstellungen?/createKey" | grep -oE 'batzen_[A-Za-z0-9_-]{43}')" ||
+	fail "no API key"
+curl -fsS -H "Authorization: Bearer $key" "$URL/api/v1/overview" | grep -Eq '"freePerMonth":-?[0-9]+' || fail "the API does not answer with a key"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -H "Authorization: Bearer ${key}x" "$URL/api/v1/overview")" = 401 ] || fail "the API accepts a wrong key"
+if compose logs batzen 2>&1 | grep -qF "$key"; then fail "the log contains the API key"; fi
+echo "ok: the API answers with a key and only with the right one"
+
 start
 [ "$(items)" = "$before" ] || fail "the data did not survive a new container"
 echo "ok: login and data survive a new container"

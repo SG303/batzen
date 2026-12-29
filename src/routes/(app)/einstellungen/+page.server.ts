@@ -10,6 +10,7 @@ import {
 import { loadSample } from '#lib/server/sample.ts';
 import { parseExport, restoreData, RestoreError } from '#lib/server/restore.ts';
 import { dropUndo, undoable } from '#lib/server/undo.ts';
+import { createKey, KEY_NAME_MAX, listKeys, revokeKey } from '#lib/server/api-keys.ts';
 import { backupStatus, runBackup } from '#lib/server/backup.ts';
 import {
 	addUser,
@@ -33,6 +34,7 @@ export const load: PageServerLoad = ({ locals }) => ({
 	users: listUsers(),
 	otherDevices: otherSessions(locals.user!),
 	sessionDays: SESSION_DAYS,
+	keys: listKeys(),
 	backup: backupStatus()
 });
 
@@ -77,6 +79,16 @@ export const actions: Actions = {
 		const result = await deleteUser(locals.user!, getClientAddress(), String(form.get('current') ?? ''), id);
 		if (!isDone(result)) return fail(400, { users: confirmError(result), deleting: id });
 		if (!result.done) return fail(400, { users: message({ code: 'lastAccount' }) });
+	},
+	createKey: async ({ request, locals }) => {
+		const name = String((await request.formData()).get('name') ?? '').trim().slice(0, KEY_NAME_MAX);
+		if (!name) return fail(400, { keys: message({ code: 'nameMissing' }) });
+		const key = createKey(locals.user!, name);
+		if (!key) return fail(400, { keys: message({ code: 'tooManyKeys' }) });
+		return { keyCreated: { name, key } };
+	},
+	revokeKey: async ({ request }) => {
+		if (revokeKey(Number((await request.formData()).get('id'))) === null) return fail(400, { keys: message({ code: 'keyGone' }) });
 	},
 	sample: () => {
 		loadSample();

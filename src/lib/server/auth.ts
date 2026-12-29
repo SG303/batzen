@@ -11,7 +11,7 @@ export type User = { id: number; username: string };
 export type SignedIn = User & { sessionId: string };
 
 /** Takes the write lock at once, so nothing changes between a check inside and the write that relies on it. */
-const exclusively = <T>(run: () => T): T => db.transaction(run, { behavior: 'immediate' });
+export const exclusively = <T>(run: () => T): T => db.transaction(run, { behavior: 'immediate' });
 
 /** Named after the app, because all ports of a host share their cookies. */
 export const SESSION_COOKIE = 'batzen_session';
@@ -158,6 +158,10 @@ async function confirmed<T>(user: SignedIn, client: string, password: string, ru
 	if (result !== 'wrong') clearFailures(keys);
 	return result;
 }
+
+/** Whether the login of a request still exists; it may have ended since the request was read. */
+export const isSignedIn = (user: SignedIn): boolean =>
+	!!db.select({ id: sessions.id }).from(sessions).where(and(eq(sessions.id, user.sessionId), eq(sessions.userId, user.id))).get();
 
 /** Changes the own password and signs out all other devices. */
 export async function changePassword(user: SignedIn, client: string, current: string, password: string): Promise<Confirmed<void>> {

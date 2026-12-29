@@ -17,6 +17,7 @@
 - [Deployment](#deployment)
 - [Versioning](#versioning)
 - [Automation](#automation)
+- [API](#api)
 - [Backups](#backups)
 - [Status](#status)
 - [License](#license)
@@ -38,6 +39,7 @@ A personal, self-hosted budget app for the big picture. Instead of logging every
 - **Check-in**: a reminder in the overview and a dot in the navigation once the last check-in is five months old. Walk through all items and asset balances, confirm or change them, and confirm the contributions to linked assets; pick a past month to backfill earlier years
 - **Backups**: a copy of the database every night, the last 30 are kept; JSON export and restore under Settings
 - **Login**: on first start you create an account with a one-time code from the server; further accounts can be added under Settings. All accounts share the same budget. You stay logged in on a device as long as you open the app at least every 90 days; when the login has expired, you log in over the open page and nothing you typed is lost. Other devices can be logged out under Settings > Konto
+- **API for other programs**: read-only, with a key per program (see [API](#api))
 - **Undo**: deleting an entry offers "Rückgängig", which brings it back with its whole history and links
 - **Privacy mode**: one tap on the eye at the top of the page hides every amount, e.g. when someone looks at your phone. Kept per device
 - **German and English**: switch under Settings, on the phone under "More", and on the login page. Without a choice the app follows the browser; a budget started in 2026 or earlier, when there was only German, stays German. What you enter yourself, the addresses of the pages and the sample data are not translated
@@ -115,6 +117,25 @@ Batzen follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and ke
 
 - **CI** (`.github/workflows/ci.yml`): every push and pull request runs the type check and the tests, builds the image and runs [`scripts/docker-smoke.sh`](scripts/docker-smoke.sh) with it (see [Development](#development)). On `main` a new version in `package.json` is released; without one nothing is published.
 - **Dependabot** (`.github/dependabot.yml`): checks npm packages, the base image and the GitHub Actions every Sunday evening. Minor and patch updates are merged automatically once the required checks pass (`.github/workflows/dependabot-auto-merge.yml`). They reach the server with the next release. Major updates stay open as pull requests and need a manual look.
+
+## API
+
+Other programs, for example a dashboard, can read a little from Batzen. Create a key for each of them under Settings > API-Schlüssel; it is shown only once and can be revoked at any time.
+
+```sh
+curl -H "Authorization: Bearer batzen_..." https://batzen.example.com/api/v1/overview
+```
+
+| Address | Answer |
+|---|---|
+| `/api/v1/overview` | what is left per month |
+| `/api/v1/bills?months=3` | the next bills that are not monthly: name, month, your share |
+| `/api/v1/check-in` | whether a check-in is due |
+| `/api/v1/openapi.json` | description of the API, also in [`docs/openapi.json`](docs/openapi.json) |
+
+Amounts are in Rappen. A key cannot change anything and never sees income, assets, sums, notes or the account. A key ends when it is revoked or when the user who created it is deleted, not when the password changes. Use it only over HTTPS or Tailscale, because it can be read on the way otherwise.
+
+Batzen stores only a hash of each key. If you restore an old backup, keys that were revoked since then are valid again: revoke them once more.
 
 ## Backups
 

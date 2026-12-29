@@ -797,7 +797,7 @@ export const de = {
 		othersSignedOut: 'Andere Geräte abgemeldet',
 		currentPassword: 'Aktuelles Passwort',
 		newPassword: 'Neues Passwort',
-		newPasswordHint: 'Mindestens 10 Zeichen. Andere Geräte werden danach abgemeldet.',
+		newPasswordHint: 'Mindestens 10 Zeichen. Andere Geräte werden danach abgemeldet, API-Schlüssel bleiben gültig.',
 		repeatPassword: 'Neues Passwort wiederholen',
 		changePassword: 'Passwort ändern',
 
@@ -808,7 +808,7 @@ export const de = {
 		neverLoggedIn: 'Noch nie angemeldet',
 		removeUser: (username: string) => `Benutzer ${username} löschen`,
 		removeUserConfirm: (username: string) =>
-			`«${username}» löschen? Die Budgetdaten bleiben erhalten. Bestätige mit deinem Passwort.`,
+			`«${username}» löschen? Die Budgetdaten bleiben erhalten, seine API-Schlüssel enden. Bestätige mit deinem Passwort.`,
 		remove: 'Löschen',
 		username: 'Benutzername',
 		startPassword: 'Startpasswort',
@@ -816,6 +816,31 @@ export const de = {
 		ownPasswordLabel: 'Dein Passwort zur Bestätigung',
 		addUserHint:
 			'Das Startpasswort (mindestens 10 Zeichen) kann die Person danach selbst ändern. Zur Bestätigung braucht es dein eigenes Passwort.'
+	},
+
+	/** Keys with which other programs read */
+	keys: {
+		title: 'API-Schlüssel',
+		intro: 'Für andere Programme. Jedes bekommt einen eigenen, dein Passwort erfährt keines.',
+		used: (day: string, time: string) => `zuletzt benutzt am ${day}, ${time}`,
+		unused: 'noch nie benutzt',
+		/** `other` is the user who created it, unless it was the own one */
+		details: (day: string, other: string | null, name: string) =>
+			`Erstellt am ${day}${other ? ` von «${other}»` : ''}. Nach dem Widerrufen kommt «${name}» sofort nicht mehr an deine Zahlen.`,
+		revoke: 'Schlüssel widerrufen',
+		revoked: (name: string) => `«${name}» widerrufen`,
+		new: 'Neuer Schlüssel',
+		name: 'Für welches Programm?',
+		namePlaceholder: 'z. B. life-hub',
+		sees: 'Sieht: was im Monat frei bleibt, die nächsten Rechnungen und ob ein Check-in fällig ist. Ändern kann er nichts.',
+		never: 'Nie: Einkommen, Vermögen, Notizen, Check-ins, Konto.',
+		create: 'Schlüssel erstellen',
+		createdTitle: (name: string) => `Schlüssel «${name}»`,
+		createdHint: 'Kopiere ihn jetzt. Er wird nur dieses eine Mal gezeigt.',
+		copy: 'Kopieren',
+		copied: 'Kopiert',
+		copyFailed: 'Kopieren geht hier nicht. Markiere den Schlüssel und kopiere ihn von Hand.',
+		done: 'Fertig'
 	},
 
 	/**
@@ -860,6 +885,9 @@ export const de = {
 		userAdded: ({ username }: { username: string }) => `Benutzer «${username}» hinzugefügt.`,
 		ownAccount: 'Du kannst dein eigenes Konto nicht löschen.',
 		lastAccount: 'Das letzte Konto kann nicht gelöscht werden.',
+
+		tooManyKeys: 'Es gibt schon sehr viele Schlüssel. Widerrufe zuerst einen, den du nicht mehr brauchst.',
+		keyGone: 'Diesen Schlüssel gibt es nicht mehr.',
 
 		// Data
 		backedUp: ({ file }: { file: string }) => `Gesichert als ${file}.`,

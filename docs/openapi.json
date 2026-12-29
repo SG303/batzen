@@ -1,0 +1,280 @@
+{
+	"openapi": "3.1.0",
+	"info": {
+		"title": "Batzen",
+		"version": "v1",
+		"description": "What other programs can read with an API key (Settings > API keys). They cannot change anything.\n\nIncome, sums of spending and saving, assets, check-ins and notes are left out on purpose.\n\nAmounts are whole numbers in Rappen. Within v1 fields are only added, never removed or renamed: ignore fields you do not know."
+	},
+	"servers": [
+		{
+			"url": "/",
+			"description": "The address of your Batzen"
+		}
+	],
+	"security": [
+		{
+			"apiKey": []
+		}
+	],
+	"paths": {
+		"/api/health": {
+			"get": {
+				"summary": "Whether Batzen is running, and its version",
+				"security": [],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"status": {
+											"type": "string",
+											"const": "ok"
+										},
+										"version": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"status",
+										"version"
+									]
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/overview": {
+			"get": {
+				"summary": "What is left of the income per month",
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"month": {
+											"type": "string",
+											"pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+											"description": "The current month"
+										},
+										"currency": {
+											"type": "string",
+											"const": "CHF"
+										},
+										"freePerMonth": {
+											"anyOf": [
+												{
+													"type": "integer",
+													"description": "Rappen (1/100 CHF)"
+												},
+												{
+													"type": "null"
+												}
+											],
+											"description": "Rappen left of the income, as in the overview of the app: average of the current year, without a 13th salary. Negative when more is spent. Null without an income"
+										}
+									},
+									"required": [
+										"month",
+										"currency",
+										"freePerMonth"
+									]
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/InvalidKey"
+					}
+				}
+			}
+		},
+		"/api/v1/bills": {
+			"get": {
+				"summary": "The next bills that are not monthly",
+				"parameters": [
+					{
+						"name": "months",
+						"in": "query",
+						"description": "How many months to look ahead, starting with the current one",
+						"schema": {
+							"default": 3,
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 12
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"currency": {
+											"type": "string",
+											"const": "CHF"
+										},
+										"bills": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"name": {
+														"type": "string"
+													},
+													"month": {
+														"type": "string",
+														"pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+														"description": "Month in which it is due"
+													},
+													"amount": {
+														"type": "integer",
+														"description": "Rappen, the own share"
+													}
+												},
+												"required": [
+													"name",
+													"month",
+													"amount"
+												]
+											},
+											"description": "By month, within a month the largest first"
+										}
+									},
+									"required": [
+										"currency",
+										"bills"
+									]
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/InvalidKey"
+					}
+				}
+			}
+		},
+		"/api/v1/check-in": {
+			"get": {
+				"summary": "Whether a check-in is due",
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"due": {
+											"type": "boolean",
+											"description": "The last check-in is long enough ago that the app asks for a new one"
+										}
+									},
+									"required": [
+										"due"
+									]
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/InvalidKey"
+					}
+				}
+			}
+		},
+		"/api/v1/openapi.json": {
+			"get": {
+				"summary": "This description",
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {}
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/InvalidKey"
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"securitySchemes": {
+			"apiKey": {
+				"type": "http",
+				"scheme": "bearer",
+				"description": "API key, starts with `batzen_`"
+			}
+		},
+		"responses": {
+			"Error": {
+				"description": "The request failed",
+				"content": {
+					"application/json": {
+						"schema": {
+							"$ref": "#/components/schemas/Error"
+						}
+					}
+				}
+			},
+			"InvalidKey": {
+				"description": "`invalid_key`: the key is wrong or revoked. `not_signed_in`: there was no key",
+				"content": {
+					"application/json": {
+						"schema": {
+							"$ref": "#/components/schemas/Error"
+						}
+					}
+				}
+			}
+		},
+		"schemas": {
+			"Error": {
+				"type": "object",
+				"properties": {
+					"error": {
+						"type": "object",
+						"properties": {
+							"code": {
+								"type": "string",
+								"description": "Stable, for programs, e.g. `invalid_key`"
+							},
+							"message": {
+								"type": "string",
+								"description": "For people; may change"
+							}
+						},
+						"required": [
+							"code",
+							"message"
+						]
+					}
+				},
+				"required": [
+					"error"
+				]
+			}
+		}
+	}
+}

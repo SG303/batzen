@@ -156,3 +156,15 @@ export const sessions = sqliteTable('sessions', {
 	/** Epoch milliseconds; extended on use */
 	expiresAt: integer('expires_at').notNull()
 });
+
+/** A key with which another program reads from the API. Only its SHA-256 is stored; it ends with its user. */
+export const apiKeys = sqliteTable('api_keys', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	name: text('name').notNull(),
+	keyHash: text('key_hash').notNull().unique(),
+	userId: integer('user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	createdAt: text('created_at').notNull(),
+	lastUsedAt: text('last_used_at')
+});
