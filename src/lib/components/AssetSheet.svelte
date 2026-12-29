@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { here } from '#lib/action.ts';
+	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
 		ASSET_TYPES,
@@ -29,6 +31,8 @@
 	let type = $state<AssetType>(untrack(() => asset?.type ?? 'account'));
 	let from = $state(currentMonth());
 	let error = $state('');
+	/** An amount is being entered in the history; then that form has the main button */
+	let busy = $state(false);
 
 	const submit =
 		(closeAfter: boolean): SubmitFunction =>
@@ -65,10 +69,10 @@
 
 <form
 	method="post"
-	action={asset ? '?/updateAsset' : '?/createAsset'}
+	action={asset ? here('updateAsset') : here('createAsset')}
 	use:enhance={submit(!asset)}
 	oninput={() => (dirty = true)}
-	class="space-y-4"
+	class="fm"
 >
 	{#if asset}<input type="hidden" name="id" value={asset.id} />{/if}
 
@@ -82,7 +86,7 @@
 		<select id="asset-type" name="type" class="field" bind:value={type}>
 			{#each ASSET_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
 		</select>
-		<p class="mt-2 text-[0.8125rem] text-ink-2">{typeHint}</p>
+		<p class="hint">{typeHint}</p>
 	</div>
 
 	<div>
@@ -107,43 +111,47 @@
 	</div>
 
 	{#if !asset}
-		<div class="border-t border-rule pt-4">
+		<div>
 			<AmountFields variant="asset" idPrefix="new-asset" />
 		</div>
 		<MonthField name="from" id="asset-from" label="Saldo per" bind:value={from} />
 	{/if}
 
-	{#if error}<p class="text-[0.875rem] text-critical" role="alert">{error}</p>{/if}
+	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	<div class="flex justify-end gap-2 pt-1">
-		{#if !asset}<button type="button" class="btn btn-ghost" onclick={onclose}>Abbrechen</button>{/if}
-		<button class="btn btn-primary" disabled={!!asset && !dirty}>{asset ? 'Änderungen speichern' : 'Anlage erfassen'}</button>
-	</div>
+	{#if !busy}
+		<div class="fa bar">
+			<button class="btn btn-primary" disabled={!!asset && !dirty}>{asset ? 'Speichern' : 'Anlage erfassen'}</button>
+			{#if asset}
+				<button class="btn btn-danger" form="delete-entry"><Trash size={16} strokeWidth={1.75} />Löschen</button>
+			{:else}
+				<button type="button" class="btn" onclick={onclose}>Abbrechen</button>
+			{/if}
+		</div>
+	{/if}
 </form>
 
 {#if asset}
 	{#if feeds.length}
-		<p class="mt-6 text-[0.875rem] text-ink-2">
+		<p class="meta px-(--gutter) pb-5">
 			Gespeist von
 			{#each feeds as f, i (f.item.id)}{i > 0 ? (i === feeds.length - 1 ? ' und ' : ', ') : ''}{f.item.name}
 				<span class="num">({f.monthly > 0 ? `${chf(f.monthly)} Franken im Monat` : 'zurzeit nichts'})</span>{/each}.
 			Beim Check-in bestätigst du, wie viel wirklich eingezahlt wurde.
 		</p>
 	{:else if asset.type !== 'account' && asset.type !== 'pension'}
-		<p class="mt-6 text-[0.875rem] text-ink-3">
+		<p class="meta px-(--gutter) pb-5">
 			Zahlst du regelmässig ein? Wähle beim Sparposten unter <a href="/posten" class="underline">Posten</a> diese
 			Anlage aus. Dann zeigt der Check-in, wie viel der Markt dazu beigetragen hat.
 		</p>
 	{/if}
 
-	<div class="mt-8">
-		<VersionEditor variant="asset" ownerId={asset.id} versions={asset.versions} />
-	</div>
+	<VersionEditor variant="asset" ownerId={asset.id} versions={asset.versions} bind:busy />
 
 	<form
 		method="post"
 		action="?/deleteAsset"
-		class="mt-10 border-t border-rule pt-4"
+		id="delete-entry"
 		use:enhance={({ cancel }) => {
 			if (!confirm(`«${asset.name}» mit dem ganzen Verlauf löschen? Wenn du das Konto nur aufgelöst hast, löse es stattdessen auf.`)) cancel();
 			return async ({ update }) => {
@@ -153,6 +161,5 @@
 		}}
 	>
 		<input type="hidden" name="id" value={asset.id} />
-		<button class="btn btn-danger -ml-3">Anlage löschen</button>
 	</form>
 {/if}

@@ -18,25 +18,25 @@
 </script>
 
 <div
-	class="flex h-12 gap-[2px] overflow-hidden rounded-[10px] bg-sunken sm:h-16"
+	class="flex h-12 gap-[2px]"
 	role="img"
 	aria-label={segments.map((s) => `${s.label} CHF ${chf(s.value)}`).join(', ')}
 >
 	{#each segments as s (s.key)}
 		<div
-			class="band-{s.key} h-full min-w-[3px] rounded-[3px] first:rounded-l-[10px] last:rounded-r-[10px]"
+			class="band-{s.key} h-full min-w-[3px] rounded-[2px] first:rounded-l-[8px] last:rounded-r-[8px]"
 			style="width: {(s.value / Math.max(summary.total, 1)) * 100}%"
 		></div>
 	{/each}
 </div>
 
-<ul class="mt-4 flex flex-wrap gap-x-8 gap-y-3 text-[0.875rem]" aria-hidden="true">
+<ul class="mt-3 flex flex-wrap gap-x-8 gap-y-3 text-[length:var(--text-s)]" aria-hidden="true">
 	{#each segments as s (s.key)}
 		<li class="flex items-start gap-2.5">
-			<span class="band-{s.key} mt-[0.3rem] size-2.5 flex-none rounded-[3px]"></span>
+			<span class="band-{s.key} mt-[0.3rem] size-2.5 flex-none rounded-[2px]"></span>
 			<span>
 				<span class="block text-ink-2">{s.label}, {percent(s.value, summary.total)}</span>
-				<span class="num block {s.key === 'tied' ? 'text-ink' : 'font-semibold text-accent'}">{chf(s.value)}</span>
+				<span class="num block {s.key === 'tied' ? 'text-ink' : 'font-semibold'}">{chf(s.value)}</span>
 			</span>
 		</li>
 	{/each}
@@ -47,10 +47,10 @@
 		background: var(--accent);
 	}
 	.band-free {
-		background: color-mix(in oklab, var(--accent) 45%, var(--paper));
+		background: color-mix(in oklab, var(--accent) 45%, var(--ground));
 	}
 	/* Tied money is still there, just out of reach: drawn as a hatch instead of a solid fill. */
 	.band-tied {
-		background: repeating-linear-gradient(-45deg, var(--ink-3) 0 1.5px, transparent 1.5px 6px);
+		background: repeating-linear-gradient(-45deg, var(--soft) 0 1.5px, transparent 1.5px 6px);
 	}
 </style>

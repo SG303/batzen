@@ -2,14 +2,11 @@
 	let {
 		options,
 		value = $bindable(),
-		label,
-		size: _size
+		label
 	}: {
 		options: { value: T; label: string }[];
 		value: T;
 		label: string;
-		/** Without effect, until every page uses the new layout */
-		size?: string;
 	} = $props();
 </script>
 

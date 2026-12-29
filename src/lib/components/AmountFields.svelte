@@ -39,7 +39,8 @@
 	let amountText = $state(untrack(() => (amount ? toInput(amount) : '')));
 	let intervalValue = $state<Interval>(untrack(() => interval));
 	let shared = $state(untrack(() => share < 100));
-	let shareValue = $state(untrack(() => (share < 100 ? share : 50)));
+	/** null while the field is empty */
+	let shareValue = $state<number | null>(untrack(() => (share < 100 ? share : 50)));
 	let thirteenthValue = $state(untrack(() => thirteenth));
 	let noteText = $state(untrack(() => note ?? ''));
 	let dueValue = $state(untrack(() => (dueMonth ? String(dueMonth) : '')));
@@ -64,11 +65,11 @@
 		const factor =
 			variant === 'income' && intervalValue === 'monthly' && thirteenthValue ? 13 : perYear(intervalValue);
 		const monthly = (a * factor) / 12;
-		return variant === 'item' && shared ? (monthly * shareValue) / 100 : monthly;
+		return variant === 'item' && shared ? (monthly * (shareValue ?? 0)) / 100 : monthly;
 	});
 </script>
 
-<div class={variant === 'asset' ? '' : 'grid grid-cols-[1fr_1fr] gap-3'}>
+<div class={variant === 'asset' ? '' : 'two amt'}>
 	<div>
 		<label class="label" for="{idPrefix}-amount">{variant === 'asset' ? 'Saldo in CHF' : 'Betrag in CHF'}</label>
 		<input
@@ -99,7 +100,7 @@
 			<option value="">Keine Angabe</option>
 			{#each MONTH_NAMES as name, i (name)}<option value={String(i + 1)}>{name}</option>{/each}
 		</select>
-		<p class="mt-2 text-[0.8125rem] text-ink-2">
+		<p class="hint">
 			{dueValue ? (dueHint ?? 'Dann erscheint die Rechnung im Kalender in der Übersicht.') : 'Freiwillig. Mit dem Monat erscheint die Rechnung im Kalender in der Übersicht.'}
 		</p>
 	</div>
@@ -109,29 +110,34 @@
 	<!-- Only the balance -->
 {:else if variant === 'item'}
 	<div class="mt-4">
-		<label class="flex items-center gap-3 text-[0.9375rem]">
-			<input type="checkbox" bind:checked={shared} class="size-[1.125rem] accent-[var(--accent)]" />
+		<label class="ck">
+			<input type="checkbox" bind:checked={shared} />
 			Geteilte Kosten
 		</label>
-		<input type="hidden" name="share" value={shared ? shareValue : 100} />
 		{#if shared}
-			<div class="mt-3 flex items-center gap-4">
+			<div class="mt-1">
+				<label class="label" for="{idPrefix}-share">Dein Anteil in %</label>
 				<input
-					type="range"
-					min="5"
-					max="95"
-					step="5"
+					id="{idPrefix}-share"
+					name="share"
+					type="number"
+					min="0"
+					max="100"
+					step="1"
+					inputmode="numeric"
+					autocomplete="off"
+					class="field"
 					bind:value={shareValue}
-					class="flex-1 accent-[var(--accent)]"
-					aria-label="Mein Anteil in Prozent"
+					required
 				/>
-				<span class="num w-24 text-right text-[0.9375rem]">Ich {shareValue} %</span>
 			</div>
+		{:else}
+			<input type="hidden" name="share" value="100" />
 		{/if}
 	</div>
 {:else if intervalValue === 'monthly'}
-	<label class="mt-4 flex items-center gap-3 text-[0.9375rem]">
-		<input type="checkbox" name="thirteenth" bind:checked={thirteenthValue} class="size-[1.125rem] accent-[var(--accent)]" />
+	<label class="ck">
+		<input type="checkbox" name="thirteenth" bind:checked={thirteenthValue} />
 		Mit 13. Monatslohn
 	</label>
 {/if}
@@ -142,18 +148,18 @@
 		<textarea
 			id="{idPrefix}-note"
 			name="note"
-			class="field h-auto! py-2.5 leading-relaxed"
+			class="field"
 			rows="2"
 			maxlength={ITEM_NOTE_MAX}
 			placeholder="Anbieter, Vertragsnummer, enthaltene Leistungen …"
 			bind:value={noteText}
 		></textarea>
-		<p class="mt-2 text-[0.8125rem] text-ink-2">Freiwillig. Gilt ab dem gewählten Monat, ein späterer Eintrag kann sie ersetzen.</p>
+		<p class="hint">Freiwillig. Gilt ab dem gewählten Monat, ein späterer Eintrag kann sie ersetzen.</p>
 	</div>
 {/if}
 
 {#if variant !== 'asset' && preview !== null}
-	<p class="mt-3 text-[0.875rem] text-ink-2">
+	<p class="hint mt-3!">
 		Entspricht {chf(preview)} Franken im Monat{variant === 'item' && shared ? ' für dich' : ''}.
 	</p>
 {/if}

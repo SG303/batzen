@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { here } from '#lib/action.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash from '@lucide/svelte/icons/trash-2';
@@ -23,8 +24,10 @@
 	let {
 		variant,
 		ownerId,
-		versions
+		versions,
+		busy = $bindable(false)
 	}: {
+		busy?: boolean;
 		variant: 'item' | 'income' | 'asset';
 		ownerId: number;
 		versions: (ItemVersion | IncomeVersion | AssetVersion)[];
@@ -35,10 +38,14 @@
 	let from = $state(currentMonth());
 	let error = $state('');
 
+	$effect(() => {
+		busy = mode !== null;
+	});
+
 	const sorted = $derived([...versions].sort((a, b) => b.from.localeCompare(a.from)));
 	const active = $derived(versionAt(versions, currentMonth()));
-	const saveAction = $derived(variant === 'income' ? '?/saveIncomeVersion' : '?/saveVersion');
-	const deleteAction = $derived(variant === 'income' ? '?/deleteIncomeVersion' : '?/deleteVersion');
+	const saveAction = $derived(variant === 'income' ? here('saveIncomeVersion') : here('saveVersion'));
+	const deleteAction = $derived(variant === 'income' ? here('deleteIncomeVersion') : here('deleteVersion'));
 	const ownerField = $derived({ item: 'itemId', income: 'sourceId', asset: 'assetId' }[variant]);
 	const endWord = $derived({ item: 'Kündigen', income: 'Beenden', asset: 'Auflösen' }[variant]);
 	const endedWord = $derived({ item: 'gekündigt', income: 'beendet', asset: 'aufgelöst' }[variant]);
@@ -73,64 +80,22 @@
 	};
 </script>
 
-<h3 class="text-[0.9375rem] font-medium">Verlauf</h3>
-<p class="mt-0.5 text-[0.8125rem] text-ink-2">
-	Jeder Eintrag gilt ab seinem Monat bis zum nächsten. Ältere Einträge kannst du jederzeit nachtragen.
-</p>
-
-<ol class="mt-3 border-t border-rule">
-	{#each sorted as v (v.id)}
-		<li class="flex items-center gap-3 border-b border-rule py-2.5">
-			<span class="h-2 w-2 flex-none rounded-full {v === active ? 'bg-accent' : 'border border-ink-3'}" aria-hidden="true"></span>
-			<div class="min-w-0 flex-1">
-				<div class="text-[0.9375rem]">ab {monthLabel(v.from)}</div>
-				<div class="num text-[0.8125rem] text-ink-2">{describe(v)}</div>
-				{#if 'note' in v && v.note}
-					<div class="mt-0.5 whitespace-pre-line text-[0.8125rem] text-ink-3">{v.note}</div>
-				{/if}
-			</div>
-			<button
-				type="button"
-				class="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink"
-				aria-label="Eintrag ab {monthLabel(v.from)} bearbeiten"
-				onclick={() => open({ kind: 'edit', version: v })}
-			>
-				<Pencil size={15} />
-			</button>
-			<form method="post" action={deleteAction} use:enhance={submit}>
-				<input type="hidden" name="id" value={v.id} />
-				<button
-					class="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-critical disabled:opacity-30"
-					aria-label="Eintrag ab {monthLabel(v.from)} löschen"
-					disabled={versions.length === 1}
-					title={versions.length === 1 ? 'Der letzte Eintrag kann nicht gelöscht werden' : undefined}
-				>
-					<Trash size={15} />
-				</button>
-			</form>
-		</li>
-	{/each}
-</ol>
+<div class="gh"><h3>Verlauf</h3><span class="c">{variant === 'asset' ? 'Saldo' : 'Betrag'} in CHF</span></div>
 
 {#if mode}
-	<form method="post" action={saveAction} use:enhance={submit} class="mt-4 rounded-2xl bg-sunken p-4">
+	<form method="post" action={saveAction} use:enhance={submit} class="fm border-b border-rule">
 		<input type="hidden" name={ownerField} value={ownerId} />
 		{#if mode.kind === 'edit'}<input type="hidden" name="versionId" value={mode.version.id} />{/if}
 		{#if mode.kind === 'end' || (mode.kind === 'edit' && mode.version.ended)}
 			<input type="hidden" name="ended" value="1" />
 		{/if}
 
-		<MonthField
-			name="from"
-			id="version-from"
-			label={mode.kind === 'end' ? endFrom : 'Gilt ab'}
-			bind:value={from}
-		/>
+		<MonthField name="from" id="version-from" label={mode.kind === 'end' ? endFrom : 'Gilt ab'} bind:value={from} />
 
 		{#if mode.kind === 'new' || (mode.kind === 'edit' && !mode.version.ended)}
 			{@const base = mode.kind === 'edit' ? mode.version : (active ?? sorted[0])}
 			{#key mode.kind === 'edit' ? mode.version.id : mode.kind}
-				<div class="mt-4">
+				<div>
 					<AmountFields
 						{variant}
 						idPrefix="version"
@@ -146,22 +111,51 @@
 			{/key}
 		{/if}
 
-		{#if error}<p class="mt-3 text-[0.875rem] text-critical" role="alert">{error}</p>{/if}
+		{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-		<div class="mt-4 flex justify-end gap-2">
-			<button type="button" class="btn btn-ghost" onclick={() => (mode = null)}>Abbrechen</button>
-			<button class="btn btn-primary">
-				{mode.kind === 'end' ? endWord : 'Speichern'}
-			</button>
+		<div class="fa bar">
+			<button class="btn btn-primary">{mode.kind === 'end' ? endWord : 'Speichern'}</button>
+			<button type="button" class="btn" onclick={() => (mode = null)}>Abbrechen</button>
 		</div>
 	</form>
 {:else}
-	<div class="mt-4 flex flex-wrap gap-2">
-		<button type="button" class="btn btn-quiet" onclick={() => open({ kind: 'new' })}>
+	<div class="fa px-(--gutter) pt-3">
+		<button type="button" class="btn" onclick={() => open({ kind: 'new' })}>
 			{variant === 'asset' ? 'Neuer Saldo' : 'Neuer Betrag'}
 		</button>
 		{#if active}
-			<button type="button" class="btn btn-ghost" onclick={() => open({ kind: 'end' })}>{endWord}</button>
+			<button type="button" class="btn" onclick={() => open({ kind: 'end' })}>{endWord}</button>
 		{/if}
 	</div>
 {/if}
+
+<ol class="mt-2">
+	{#each sorted as v (v.id)}
+		<li class="flex items-center gap-1 border-b border-rule py-1.5 pr-2 pl-(--gutter)">
+			<div class="min-w-0 flex-1">
+				<div class={v === active ? 'font-semibold' : ''}>
+					ab {monthLabel(v.from)}{#if v === active}<span class="font-normal soft">, gilt heute</span>{/if}
+				</div>
+				<div class="meta">{describe(v)}</div>
+				{#if 'note' in v && v.note}<div class="meta whitespace-pre-line text-ink!">{v.note}</div>{/if}
+			</div>
+			<button type="button" class="ib" aria-label="Eintrag ab {monthLabel(v.from)} bearbeiten" onclick={() => open({ kind: 'edit', version: v })}>
+				<Pencil size={16} strokeWidth={1.75} />
+			</button>
+			<form method="post" action={deleteAction} use:enhance={submit}>
+				<input type="hidden" name="id" value={v.id} />
+				<button
+					class="ib hover:text-critical"
+					aria-label="Eintrag ab {monthLabel(v.from)} löschen"
+					disabled={versions.length === 1}
+					title={versions.length === 1 ? 'Der letzte Eintrag kann nicht gelöscht werden' : undefined}
+				>
+					<Trash size={16} strokeWidth={1.75} />
+				</button>
+			</form>
+		</li>
+	{/each}
+</ol>
+<p class="meta px-(--gutter) py-3">
+	Jeder Eintrag gilt ab seinem Monat bis zum nächsten. Ältere Einträge kannst du jederzeit nachtragen.
+</p>

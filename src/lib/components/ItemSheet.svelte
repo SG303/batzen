@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { here } from '#lib/action.ts';
+	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
 		currentMonth,
@@ -36,6 +38,8 @@
 	let kind = $state<ItemKind>(untrack(() => item?.kind ?? 'fixed'));
 	let from = $state(currentMonth());
 	let error = $state('');
+	/** An amount is being entered in the history; then that form has the main button */
+	let busy = $state(false);
 	let reserve = $state(untrack(() => item?.reserve ?? true));
 	/** Interval picked for a new item; the reserve only matters for bills that are not monthly */
 	let newInterval = $state<Interval>('monthly');
@@ -78,10 +82,10 @@
 
 <form
 	method="post"
-	action={item ? '?/updateItem' : '?/createItem'}
+	action={item ? here('updateItem') : here('createItem')}
 	use:enhance={submit(!item)}
 	oninput={() => (touched = true)}
-	class="space-y-4"
+	class="fm"
 >
 	{#if item}<input type="hidden" name="id" value={item.id} />{/if}
 	<input type="hidden" name="kind" value={kind} />
@@ -102,7 +106,7 @@
 	<div>
 		<span class="label">Art</span>
 		<Segmented label="Art" options={KINDS} bind:value={kind} />
-		<p class="mt-2 text-[0.8125rem] text-ink-2">{kindHint[kind]}</p>
+		<p class="hint">{kindHint[kind]}</p>
 	</div>
 
 	{#if kind === 'saving' && assetOptions.length}
@@ -112,14 +116,14 @@
 				<option value="">Keine Anlage</option>
 				{#each assetOptions as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
 			</select>
-			<p class="mt-2 text-[0.8125rem] text-ink-2">
+			<p class="hint">
 				Der Check-in fragt dann, wie viel du eingezahlt hast, und zeigt, wie viel der Markt dazu beigetragen hat.
 			</p>
 		</div>
 	{/if}
 
 	{#if !item}
-		<div class="border-t border-rule pt-4">
+		<div>
 			<AmountFields variant="item" idPrefix="new" notes oninterval={(i) => (newInterval = i)} />
 		</div>
 		<MonthField name="from" id="item-from" label="Seit wann" bind:value={from} />
@@ -127,33 +131,37 @@
 
 	{#if showReserve}
 		<div>
-			<label class="flex items-center gap-3 text-[0.9375rem]">
-				<input type="checkbox" bind:checked={reserve} class="size-[1.125rem] accent-[var(--accent)]" />
-				In die Rückstellung einrechnen
+			<label class="ck">
+				<input type="checkbox" bind:checked={reserve} />
+				Monatlich zurücklegen
 			</label>
-			<p class="mt-2 ml-[1.875rem] text-[0.8125rem] text-ink-2">
+			<p class="hint">
 				Die Übersicht zeigt, wie viel du jeden Monat dafür zur Seite legst. Ausschalten, wenn du es anders bezahlst, zum Beispiel mit dem Bonus.
 			</p>
 		</div>
 	{/if}
 
-	{#if error}<p class="text-[0.875rem] text-critical" role="alert">{error}</p>{/if}
+	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	<div class="flex justify-end gap-2 pt-1">
-		{#if !item}<button type="button" class="btn btn-ghost" onclick={onclose}>Abbrechen</button>{/if}
-		<button class="btn btn-primary" disabled={!!item && !dirty}>{item ? 'Änderungen speichern' : 'Posten erfassen'}</button>
-	</div>
+	{#if !busy}
+		<div class="fa bar">
+			<button class="btn btn-primary" disabled={!!item && !dirty}>{item ? 'Speichern' : 'Posten erfassen'}</button>
+			{#if item}
+				<button class="btn btn-danger" form="delete-entry"><Trash size={16} strokeWidth={1.75} />Löschen</button>
+			{:else}
+				<button type="button" class="btn" onclick={onclose}>Abbrechen</button>
+			{/if}
+		</div>
+	{/if}
 </form>
 
 {#if item}
-	<div class="mt-8">
-		<VersionEditor variant="item" ownerId={item.id} versions={item.versions} />
-	</div>
+	<VersionEditor variant="item" ownerId={item.id} versions={item.versions} bind:busy />
 
 	<form
 		method="post"
 		action="?/deleteItem"
-		class="mt-10 border-t border-rule pt-4"
+		id="delete-entry"
 		use:enhance={({ cancel }) => {
 			if (!confirm(`«${item.name}» mit dem ganzen Verlauf löschen? Wenn du den Posten nur nicht mehr hast, kündige ihn stattdessen.`)) cancel();
 			return async ({ update }) => {
@@ -163,6 +171,5 @@
 		}}
 	>
 		<input type="hidden" name="id" value={item.id} />
-		<button class="btn btn-danger -ml-3">Posten löschen</button>
 	</form>
 {/if}

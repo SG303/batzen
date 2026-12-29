@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { here } from '#lib/action.ts';
+	import Trash from '@lucide/svelte/icons/trash-2';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { countedByDefault, currentMonth, INCOME_TYPES, type IncomeSource, type IncomeType } from '#lib/domain.ts';
 	import { untrack } from 'svelte';
@@ -22,6 +24,8 @@
 		if (!untrack(() => countedTouched)) counted = countedByDefault(t);
 	});
 	let error = $state('');
+	/** An amount is being entered in the history; then that form has the main button */
+	let busy = $state(false);
 
 	const submit =
 		(closeAfter: boolean): SubmitFunction =>
@@ -40,10 +44,10 @@
 
 <form
 	method="post"
-	action={source ? '?/updateIncome' : '?/createIncome'}
+	action={source ? here('updateIncome') : here('createIncome')}
 	use:enhance={submit(!source)}
 	oninput={() => (dirty = true)}
-	class="space-y-4"
+	class="fm"
 >
 	{#if source}<input type="hidden" name="id" value={source.id} />{/if}
 
@@ -60,17 +64,16 @@
 	</div>
 
 	<div>
-		<label class="flex items-center gap-3 text-[0.9375rem]">
+		<label class="ck">
 			<input
 				type="checkbox"
 				name="counted"
 				bind:checked={counted}
 				onchange={() => (countedTouched = true)}
-				class="size-[1.125rem] accent-[var(--accent)]"
 			/>
 			Ins Budget einrechnen
 		</label>
-		<p class="mt-1.5 ml-[1.875rem] text-[0.8125rem] text-ink-2">
+		<p class="hint">
 			{counted
 				? 'Zählt zum Einkommen, von dem deine Ausgaben abgehen.'
 				: 'Wird separat gezeigt, zum Beispiel ein Bonus, der nicht fest eingeplant ist.'}
@@ -78,29 +81,33 @@
 	</div>
 
 	{#if !source}
-		<div class="border-t border-rule pt-4">
+		<div>
 			<AmountFields variant="income" idPrefix="new-income" thirteenth />
 		</div>
 		<MonthField name="from" id="income-from" label="Seit wann" bind:value={from} />
 	{/if}
 
-	{#if error}<p class="text-[0.875rem] text-critical" role="alert">{error}</p>{/if}
+	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	<div class="flex justify-end gap-2 pt-1">
-		{#if !source}<button type="button" class="btn btn-ghost" onclick={onclose}>Abbrechen</button>{/if}
-		<button class="btn btn-primary" disabled={!!source && !dirty}>{source ? 'Änderungen speichern' : 'Einkommen erfassen'}</button>
-	</div>
+	{#if !busy}
+		<div class="fa bar">
+			<button class="btn btn-primary" disabled={!!source && !dirty}>{source ? 'Speichern' : 'Einkommen erfassen'}</button>
+			{#if source}
+				<button class="btn btn-danger" form="delete-entry"><Trash size={16} strokeWidth={1.75} />Löschen</button>
+			{:else}
+				<button type="button" class="btn" onclick={onclose}>Abbrechen</button>
+			{/if}
+		</div>
+	{/if}
 </form>
 
 {#if source}
-	<div class="mt-8">
-		<VersionEditor variant="income" ownerId={source.id} versions={source.versions} />
-	</div>
+	<VersionEditor variant="income" ownerId={source.id} versions={source.versions} bind:busy />
 
 	<form
 		method="post"
 		action="?/deleteIncome"
-		class="mt-10 border-t border-rule pt-4"
+		id="delete-entry"
 		use:enhance={({ cancel }) => {
 			if (!confirm(`«${source.name}» mit dem ganzen Verlauf löschen?`)) cancel();
 			return async ({ update }) => {
@@ -110,6 +117,5 @@
 		}}
 	>
 		<input type="hidden" name="id" value={source.id} />
-		<button class="btn btn-danger -ml-3">Einkommen löschen</button>
 	</form>
 {/if}
