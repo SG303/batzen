@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ScenarioChange } from '#lib/domain.ts';
 import { db, schema } from './db';
 import * as repo from './repo';
 import { loadSample } from './sample';
@@ -87,6 +88,65 @@ describe('undo', () => {
 		expect(repo.loadData().categories).toHaveLength(8);
 		expect(takeBack()).toBe('restored');
 		expect(dump()).toEqual(before);
+	});
+
+	describe('after the last category, with the default ones in its place', () => {
+		const added = (categoryId: number): ScenarioChange => ({
+			type: 'addItem', name: 'Rent', categoryId, kind: 'fixed', amount: 100_000, interval: 'monthly', share: 100
+		});
+		const categories = () => repo.loadData().categories;
+
+		beforeEach(() => {
+			repo.resetAll();
+			repo.saveCategory({ name: 'Alles', color: 3 });
+		});
+
+		// What another session does before the deletion is taken back
+		it.each<[string, () => void]>([
+			['a new category', () => repo.saveCategory({ name: 'Garten', color: 1 })],
+			['a renamed one', () => repo.saveCategory({ ...categories()[0], name: 'Garten' })],
+			['another colour', () => repo.saveCategory({ ...categories()[0], color: 8 })],
+			['another order', () => repo.moveCategory(categories()[0].id, 1)],
+			['a deleted one', () => repo.deleteCategory(categories()[0].id)],
+			['identical defaults created again in another session', () => {
+				undoable('other', { code: 'deleted' }, () => {
+					for (const category of categories()) repo.deleteCategory(category.id);
+				});
+				repo.ensureCategories();
+				dropUndo('other');
+			}],
+			['an item in one', () => repo.saveItem({ name: 'Rent', categoryId: categories()[0].id, kind: 'fixed' })],
+			['a scenario that uses one', () => {
+				repo.setScenarioChanges(repo.saveScenario({ name: 'Move', note: null }), [added(categories()[0].id)]);
+			}]
+		])('keeps everything with %s', (_, change) => {
+			remove(() => repo.deleteCategory(categories()[0].id));
+			repo.ensureCategories();
+			change();
+			const now = dump();
+			expect(takeBack()).toBe('conflict');
+			expect(dump()).toEqual(now);
+		});
+
+		it('removes them in every language', () => {
+			const before = dump();
+			remove(() => repo.deleteCategory(categories()[0].id));
+			repo.ensureCategories('en');
+			expect(takeBack()).toBe('restored');
+			expect(dump()).toEqual(before);
+		});
+	});
+
+	it('does not bring back a scenario whose category is gone', () => {
+		const scenario = repo.loadData().scenarios.find((s) => s.changes.some((c) => c.type === 'addItem'))!;
+		repo.saveCategory({ name: 'Garten', color: 1 });
+		const id = byName(repo.loadData().categories, 'Garten').id;
+		repo.setScenarioChanges(scenario.id, scenario.changes.map((c) => (c.type === 'addItem' ? { ...c, categoryId: id } : c)));
+		remove(() => repo.deleteScenario(scenario.id));
+		repo.deleteCategory(id);
+		const now = dump();
+		expect(takeBack()).toBe('conflict');
+		expect(dump()).toEqual(now);
 	});
 
 	it('writes nothing when something it belongs to has changed', () => {

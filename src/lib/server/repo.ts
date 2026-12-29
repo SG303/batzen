@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
 import { DEFAULT_LANG, languages, type Lang, type Message } from '#lib/i18n/index.ts';
 import { db, schema } from './db';
-import { dropAllUndo } from './undo';
+import { dropAllUndo, rememberDefaultCategories } from './undo';
 import { buildSnapshot, contributionPrompts, withContributions, type Snapshot } from '#lib/domain.ts';
 import type {
 	AssetType,
@@ -429,4 +429,5 @@ export function ensureCategories(lang: Lang = DEFAULT_LANG) {
 	db.insert(categories)
 		.values(languages[lang].defaultCategories.map((name, i) => ({ name, color: i + 1, sort: i + 1 })))
 		.run();
+	rememberDefaultCategories();
 }
