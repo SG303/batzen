@@ -54,6 +54,7 @@ npm run check        # type check
 npm test             # unit tests (Vitest)
 npx playwright install chromium  # once, for browser tests
 npm run test:e2e     # browser regression tests (isolated in-memory database)
+scripts/docker-smoke.sh  # builds the image, starts it with compose.yaml and checks it (own project and volumes)
 ```
 
 The database lives in `data/batzen.db` (override with `DATABASE_PATH`). Migrations in `drizzle/` run automatically on startup. Sample data can be loaded under Settings.
@@ -78,6 +79,8 @@ To build the image from a checkout instead: `docker compose -f compose.yaml -f c
 
 On first start the app asks you to create an account. The login keeps other people in your network out; it is not meant for the open internet. Run the app only inside a private network (e.g. Tailscale).
 
+For monitoring, `GET /api/health` needs no login and answers `{"status":"ok","version":"1.2.3"}`, or status 503 when the database does not respond. The container health check uses it too.
+
 Forgot your password? This sets a new random one and prints it:
 
 ```sh
@@ -98,7 +101,7 @@ Batzen follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and ke
 
 ## Automation
 
-- **CI** (`.github/workflows/ci.yml`): every push and pull request runs the type check and the tests, builds the image and starts it once (it must turn healthy and serve the setup page). On `main` a new version in `package.json` is released; without one nothing is published.
+- **CI** (`.github/workflows/ci.yml`): every push and pull request runs the type check and the tests, builds the image and runs [`scripts/docker-smoke.sh`](scripts/docker-smoke.sh) with it (see [Development](#development)). On `main` a new version in `package.json` is released; without one nothing is published.
 - **Dependabot** (`.github/dependabot.yml`): checks npm packages, the base image and the GitHub Actions every Sunday evening. Minor and patch updates are merged automatically once the required checks pass (`.github/workflows/dependabot-auto-merge.yml`). They reach the server with the next release. Major updates stay open as pull requests and need a manual look.
 
 ## Backups

@@ -4,6 +4,10 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- `/api/health` for monitoring: answers without a login with the status and the version, and with 503 when the database does not respond. The container health check uses it. Nothing to change on the server.
+
 ## [0.2.5] - 2026-12-29
 
 ### Changed
