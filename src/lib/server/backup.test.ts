@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { backupName, backupStatus, isDue, listBackups, pruneBackups, runBackup } from './backup';
+import { backupName, backupStatus, isDue, listBackups, pruneBackups, runBackup, verifyCopy } from './backup';
 import { loadSample } from './sample';
 
 let dir: string;
@@ -57,6 +57,23 @@ describe('runBackup', () => {
 		expect(backupStatus().error).toMatch(/EEXIST|ENOTDIR/);
 		runBackup(dir, day(27));
 		expect(backupStatus().error).toBeNull();
+	});
+});
+
+describe('verifyCopy', () => {
+	it('finds an index that does not match its table', () => {
+		const file = join(dir, 'damaged.db');
+		const db = new Database(file);
+		db.exec('CREATE TABLE t (a, b); CREATE INDEX i ON t (a); INSERT INTO t VALUES (1, 10), (2, 20)');
+		db.unsafeMode();
+		db.pragma('writable_schema = ON');
+		db.exec("UPDATE sqlite_master SET sql = 'CREATE INDEX i ON t (b)' WHERE name = 'i'");
+		db.close();
+
+		const copy = new Database(file, { readonly: true });
+		expect(copy.pragma('quick_check', { simple: true })).toBe('ok');
+		copy.close();
+		expect(() => verifyCopy(file)).toThrow('Backup check failed');
 	});
 });
 

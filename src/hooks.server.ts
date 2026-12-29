@@ -1,11 +1,17 @@
 import { redirect } from '@sveltejs/kit';
-import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import type { Theme } from '#lib/theme.ts';
 import { PRIVACY_COOKIE } from '#lib/privacy.svelte.ts';
 import { hasUsers, SESSION_COOKIE, validateSession } from '#lib/server/auth.ts';
 import { startBackups } from '#lib/server/backup.ts';
+import { log } from '#lib/server/log.ts';
 
 export const init: ServerInit = () => startBackups();
+
+/** Logs unexpected errors in the format of the other log lines; the browser only gets "Internal Error". */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	if (kind === 'unknown') log.error(`${event.request.method} ${event.route.id ?? 'unknown route'} failed`, error);
+};
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 

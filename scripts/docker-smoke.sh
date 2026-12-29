@@ -13,7 +13,7 @@ URL="http://127.0.0.1:$PORT"
 TMP="$(mktemp -d)"
 JAR="$TMP/cookies"
 
-unset BACKUP_PATH HOST_PORT COMPOSE_FILE COMPOSE_PROFILES
+unset BACKUP_PATH HOST_PORT BACKUP_HOUR BACKUP_KEEP COMPOSE_FILE COMPOSE_PROFILES
 export BATZEN_TAG="$TAG"
 
 printf 'services:\n  batzen:\n    ports: !override\n      - "127.0.0.1:%s:3000"\n' "$PORT" >"$TMP/port.yaml"
@@ -98,4 +98,14 @@ echo "ok: saves data and writes a backup"
 start
 [ "$(items)" = "$before" ] || fail "the data did not survive a new container"
 echo "ok: login and data survive a new container"
+# An invalid setting stops the start instead of running with a default
+compose stop --timeout 5 >/dev/null 2>&1
+invalid="$(BACKUP_KEEP=not-a-number compose run -d --no-deps batzen 2>/dev/null)" || fail "cannot run the container"
+status="$(timeout 30 docker wait "$invalid")" || status="none, it keeps running"
+output="$(docker logs "$invalid" 2>&1)"
+docker rm -f "$invalid" >/dev/null
+[ "$status" = 1 ] || fail "an invalid setting ends with exit code $status instead of 1"
+grep -q 'ERROR Invalid setting: BACKUP_KEEP must be a whole number' <<<"$output" || fail "no message about the invalid setting"
+if grep -q 'not-a-number' <<<"$output"; then fail "the message contains the invalid value"; fi
+echo "ok: an invalid setting stops the start, the message names it without its value"
 echo "Docker smoke test passed"

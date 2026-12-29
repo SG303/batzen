@@ -5,7 +5,7 @@ import Database from 'better-sqlite3';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { env, argv, exit } from 'node:process';
 
-const db = new Database(env.DATABASE_PATH ?? 'data/batzen.db');
+const db = new Database(env.DATABASE_PATH || 'data/batzen.db');
 db.pragma('foreign_keys = ON');
 
 const usernames = () =>

@@ -8,6 +8,18 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 - `/api/health` for monitoring: answers without a login with the status and the version, and with 503 when the database does not respond. The container health check uses it. Nothing to change on the server.
 - `HOST_PORT` in `.env` sets the port on the server (default 3000, as before).
+- `.env.example` lists every setting with its allowed values. `BACKUP_HOUR` and `BACKUP_KEEP` can now be set in `.env` (needs the new `compose.yaml`).
+
+### Changed
+
+- The app checks its settings at startup and **does not start with an invalid one**. Until now a wrong `BACKUP_HOUR` or `BACKUP_KEEP` was silently replaced by the default, and an unknown `TZ` by UTC. The log names the setting and what is allowed. Before updating, compare your settings with `.env.example`; `BACKUP_KEEP=0` is no longer allowed.
+- An empty `BACKUP_HOUR` or `BACKUP_KEEP` now means the default instead of 0.
+- Log lines start with the UTC time and the level (`INFO`, `WARN`, `ERROR`), one line per event.
+
+### Fixed
+
+- Backups are now checked completely, including the indexes (`integrity_check` instead of `quick_check`).
+- Before an update changes the database, a copy is now always made. Without `BACKUP_DIR` it goes to the folder `backups` next to the database; until now there was none in that case.
 
 ### Security
 
