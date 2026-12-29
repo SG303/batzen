@@ -4,6 +4,8 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
 ### Added
 
 - Other programs can read from Batzen with a key: what is left per month, the next bills and whether a check-in is due. Create and revoke keys under Settings > API-Schlüssel. A key cannot change anything and never sees your income, assets or notes. The README describes the addresses.
@@ -136,7 +138,8 @@ First versioned release. The app already covered:
 - Privacy mode, light and dark theme
 - The current version at the bottom of every page
 
-[Unreleased]: https://github.com/SG303/batzen/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/SG303/batzen/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/SG303/batzen/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/SG303/batzen/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/SG303/batzen/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SG303/batzen/compare/v0.2.5...v0.3.0
