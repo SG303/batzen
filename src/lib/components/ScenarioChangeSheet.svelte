@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
 		incomeMonthly,
@@ -144,21 +145,26 @@
 		return share < 100 ? `${base}, dein Anteil ${share} %` : base;
 	});
 
-	const submit: SubmitFunction = () => async ({ result, update }) => {
-		if (result.type === 'failure') {
-			error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
-			return;
-		}
-		error = '';
-		dirty = false;
-		await update({ reset: false });
-		onclose();
+	const submit: SubmitFunction = () => {
+		// Read before saving: afterwards this form may be gone
+		const message = change ? 'Gespeichert' : 'Änderung hinzugefügt';
+		return async ({ result, update }) => {
+			if (result.type === 'failure') {
+				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+				return;
+			}
+			error = '';
+			dirty = false;
+			await update({ reset: false });
+			notify(message);
+			onclose();
+		};
 	};
 
 	const added = $derived(change?.type === 'addItem' || change?.type === 'addIncome' ? change : null);
 </script>
 
-<form method="post" action="?/saveChange" use:enhance={submit} oninput={() => (dirty = true)} class="space-y-4">
+<form method="post" action="?/saveChange" use:enhance={submit} oninput={() => (dirty = true)} class="fm">
 	{#if index !== null}<input type="hidden" name="index" value={index} />{/if}
 
 	<div>
@@ -184,11 +190,10 @@
 
 	{#if selected}
 		<input type="hidden" name="mode" value={mode} />
-		<p class="text-[0.875rem] text-ink-2">{currentLabel}</p>
+		<p class="meta">{currentLabel}</p>
 		<Segmented label="Art der Änderung" options={modes} bind:value={mode} />
 		{#if mode !== 'remove'}
-			<div class="grid grid-cols-2 gap-3">
-				<div>
+			<div>
 					<label class="label" for="change-value">{mode === 'percent' ? 'Prozent vom heutigen Betrag' : `Neuer Betrag in CHF, ${intervalLabel(selected.version.interval)}`}</label>
 					<input
 						id="change-value"
@@ -201,10 +206,9 @@
 						required
 					/>
 				</div>
-			</div>
 		{/if}
 		{#if preview}
-			<p class="text-[0.875rem] text-ink-2">
+			<p class="meta">
 				{mode === 'remove'
 					? `Fällt weg: ${chf(preview.before)} Franken im Monat.`
 					: `Entspricht ${chf(preview.after)} statt ${chf(preview.before)} Franken im Monat${selected.target === 'item' ? ' für dich' : ''}.`}
@@ -248,10 +252,10 @@
 		/>
 	{/if}
 
-	{#if error}<p class="text-[0.875rem] text-critical" role="alert">{error}</p>{/if}
+	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	<div class="flex justify-end gap-2 pt-1">
-		<button type="button" class="btn btn-ghost" onclick={onclose}>Abbrechen</button>
-		<button class="btn btn-primary" disabled={!what || (!!change && !dirty)}>{change ? 'Änderungen speichern' : 'Änderung hinzufügen'}</button>
+	<div class="fa bar">
+		<button class="btn btn-primary" disabled={!what || (!!change && !dirty)}>{change ? 'Speichern' : 'Änderung hinzufügen'}</button>
+		<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>
 	</div>
 </form>

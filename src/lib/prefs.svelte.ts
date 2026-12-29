@@ -3,7 +3,7 @@ export const prefs = $state({
 	period: 'month' as 'month' | 'year',
 	share: 'mine' as 'mine' | 'total',
 	/** "Wohin es fliesst" in the overview: flow chart or list */
-	flow: 'chart' as 'chart' | 'list'
+	flow: 'list' as 'chart' | 'list'
 });
 
 const KEY = 'batzen.prefs';

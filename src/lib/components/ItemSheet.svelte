@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
+	import { here } from '#lib/action.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
 		currentMonth,
@@ -14,6 +16,7 @@
 	import AmountFields from './AmountFields.svelte';
 	import MonthField from './MonthField.svelte';
 	import Segmented from './Segmented.svelte';
+	import Topic from './Topic.svelte';
 	import VersionEditor from './VersionEditor.svelte';
 
 	/** Create a cost (item = null) or edit an existing one. */
@@ -36,6 +39,8 @@
 	let kind = $state<ItemKind>(untrack(() => item?.kind ?? 'fixed'));
 	let from = $state(currentMonth());
 	let error = $state('');
+	/** An amount is being entered in the history; then that form has the main button */
+	let busy = $state(false);
 	let reserve = $state(untrack(() => item?.reserve ?? true));
 	/** Interval picked for a new item; the reserve only matters for bills that are not monthly */
 	let newInterval = $state<Interval>('monthly');
@@ -45,9 +50,19 @@
 	// Unsaved changes: any typed or selected field, or a different kind than saved.
 	let touched = $state(false);
 	let savedKind = $state<ItemKind>(untrack(() => item?.kind ?? 'fixed'));
+	const changed = $derived(touched || (!!item && kind !== savedKind));
+	/** An unfinished amount in the history */
+	let amountDirty = $state(false);
 	$effect(() => {
-		dirty = touched || (!!item && kind !== savedKind);
+		dirty = changed || amountDirty;
 	});
+	/** Nothing to lose any more; also right away, not only with the next effect */
+	function clean() {
+		touched = false;
+		savedKind = kind;
+		amountDirty = false;
+		dirty = false;
+	}
 
 	const submit =
 		(closeAfter: boolean): SubmitFunction =>
@@ -58,9 +73,9 @@
 				return;
 			}
 			error = '';
-			touched = false;
-			savedKind = kind;
+			clean();
 			await update({ reset: false });
+			notify(item ? 'Gespeichert' : 'Posten erfasst');
 			if (closeAfter) onclose();
 		};
 
@@ -76,12 +91,13 @@
 	};
 </script>
 
+{#snippet details()}
 <form
 	method="post"
-	action={item ? '?/updateItem' : '?/createItem'}
+	action={item ? here('updateItem') : here('createItem')}
 	use:enhance={submit(!item)}
 	oninput={() => (touched = true)}
-	class="space-y-4"
+	class="fm"
 >
 	{#if item}<input type="hidden" name="id" value={item.id} />{/if}
 	<input type="hidden" name="kind" value={kind} />
@@ -102,7 +118,7 @@
 	<div>
 		<span class="label">Art</span>
 		<Segmented label="Art" options={KINDS} bind:value={kind} />
-		<p class="mt-2 text-[0.8125rem] text-ink-2">{kindHint[kind]}</p>
+		{#if !item}<p class="hint">{kindHint[kind]}</p>{/if}
 	</div>
 
 	{#if kind === 'saving' && assetOptions.length}
@@ -112,14 +128,14 @@
 				<option value="">Keine Anlage</option>
 				{#each assetOptions as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
 			</select>
-			<p class="mt-2 text-[0.8125rem] text-ink-2">
+			<p class="hint">
 				Der Check-in fragt dann, wie viel du eingezahlt hast, und zeigt, wie viel der Markt dazu beigetragen hat.
 			</p>
 		</div>
 	{/if}
 
 	{#if !item}
-		<div class="border-t border-rule pt-4">
+		<div>
 			<AmountFields variant="item" idPrefix="new" notes oninterval={(i) => (newInterval = i)} />
 		</div>
 		<MonthField name="from" id="item-from" label="Seit wann" bind:value={from} />
@@ -127,42 +143,47 @@
 
 	{#if showReserve}
 		<div>
-			<label class="flex items-center gap-3 text-[0.9375rem]">
-				<input type="checkbox" bind:checked={reserve} class="size-[1.125rem] accent-[var(--accent)]" />
-				In die Rückstellung einrechnen
+			<label class="ck">
+				<input type="checkbox" bind:checked={reserve} />
+				Monatlich zurücklegen
 			</label>
-			<p class="mt-2 ml-[1.875rem] text-[0.8125rem] text-ink-2">
-				Die Übersicht zeigt, wie viel du jeden Monat dafür zur Seite legst. Ausschalten, wenn du es anders bezahlst, zum Beispiel mit dem Bonus.
+			<p class="hint">
+				Ausschalten, wenn du es anders bezahlst, zum Beispiel mit dem Bonus.
 			</p>
 		</div>
 	{/if}
 
-	{#if error}<p class="text-[0.875rem] text-critical" role="alert">{error}</p>{/if}
+	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	<div class="flex justify-end gap-2 pt-1">
-		{#if !item}<button type="button" class="btn btn-ghost" onclick={onclose}>Abbrechen</button>{/if}
-		<button class="btn btn-primary" disabled={!!item && !dirty}>{item ? 'Änderungen speichern' : 'Posten erfassen'}</button>
-	</div>
+	{#if !busy && (!item || changed)}
+		<div class="fa bar">
+			<button class="btn btn-primary">{item ? 'Speichern' : 'Posten erfassen'}</button>
+			{#if !item}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
+		</div>
+	{/if}
 </form>
+{/snippet}
 
-{#if item}
-	<div class="mt-8">
-		<VersionEditor variant="item" ownerId={item.id} versions={item.versions} />
-	</div>
-
+{#snippet remove()}
 	<form
 		method="post"
 		action="?/deleteItem"
-		class="mt-10 border-t border-rule pt-4"
-		use:enhance={({ cancel }) => {
-			if (!confirm(`«${item.name}» mit dem ganzen Verlauf löschen? Wenn du den Posten nur nicht mehr hast, kündige ihn stattdessen.`)) cancel();
-			return async ({ update }) => {
+		use:enhance={() =>
+			async ({ result, update }) => {
+				if (result.type === 'success') clean();
 				await update();
 				onclose();
-			};
-		}}
+			}}
 	>
-		<input type="hidden" name="id" value={item.id} />
-		<button class="btn btn-danger -ml-3">Posten löschen</button>
+		<input type="hidden" name="id" value={item?.id} />
+		<button class="textbtn del">Posten löschen</button>
 	</form>
+{/snippet}
+
+{#if item}
+	<VersionEditor variant="item" ownerId={item.id} versions={item.versions} footer={remove} bind:busy bind:dirty={amountDirty}>
+		<Topic level={3} title="Angaben" answer={[categories.find((c) => c.id === item.categoryId)?.name, KINDS.find((k) => k.value === item.kind)?.label.toLowerCase()].filter(Boolean).join(', ')}>{@render details()}</Topic>
+	</VersionEditor>
+{:else}
+	{@render details()}
 {/if}

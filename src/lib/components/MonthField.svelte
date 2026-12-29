@@ -22,7 +22,7 @@
 <fieldset>
 	<legend class="label">{label}</legend>
 	<input type="hidden" {name} {value} />
-	<div class="grid grid-cols-[1fr_6.5rem] gap-2">
+	<div class="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
 		<select
 			{id}
 			class="field"

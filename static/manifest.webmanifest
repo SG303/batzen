@@ -4,8 +4,8 @@
 	"lang": "de-CH",
 	"start_url": "/",
 	"display": "standalone",
-	"background_color": "#f3f5f4",
-	"theme_color": "#121815",
+	"background_color": "#f0f0ed",
+	"theme_color": "#191a18",
 	"icons": [
 		{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
 		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },

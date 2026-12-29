@@ -11,13 +11,15 @@ function request(fields: Record<string, string>) {
 	return new Request('http://localhost/planen', { method: 'POST', body });
 }
 
+const locals = { user: { id: 1, username: 'admin', sessionId: 'session' } };
+
 function post(action: keyof typeof actions, fields: Record<string, string>) {
-	return (actions[action] as (e: { request: Request }) => unknown)({ request: request(fields) });
+	return (actions[action] as (e: { request: Request; locals: object }) => unknown)({ request: request(fields), locals });
 }
 
 function postScenario(action: keyof typeof scenarioActions, id: number, fields: Record<string, string> = {}) {
-	const run = scenarioActions[action] as (e: { request: Request; params: { id: string } }) => unknown;
-	return run({ request: request(fields), params: { id: String(id) } });
+	const run = scenarioActions[action] as (e: { request: Request; params: { id: string }; locals: object }) => unknown;
+	return run({ request: request(fields), params: { id: String(id) }, locals });
 }
 
 /** Actions that redirect throw the redirect; returns its location. */

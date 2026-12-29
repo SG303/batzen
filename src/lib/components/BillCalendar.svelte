@@ -31,7 +31,7 @@
 	// Chart
 	let width = $state(640);
 	const height = 220;
-	const pad = { top: 12, right: 8, bottom: 28, left: 48 };
+	const pad = { top: 12, right: 8, bottom: 28, left: 56 };
 	const plotW = $derived(Math.max(width - pad.left - pad.right, 10));
 	const plotH = height - pad.top - pad.bottom;
 	const narrow = $derived(width < 480);
@@ -71,19 +71,15 @@
 	}
 </script>
 
-<p class="mt-1 max-w-[56ch] text-[0.9375rem] text-ink-2">
-	Leg jeden Monat {chf(plan.monthly)} Franken zur Seite, dann ist jede Rechnung gedeckt, die nicht monatlich kommt.
-</p>
-
-<div class="relative mt-6" bind:clientWidth={width}>
+<div class="relative mt-2" bind:clientWidth={width}>
 	<svg
 		{width}
 		{height}
-		role="img"
+		role="group"
 		aria-label="Fällige Rechnungen pro Monat und der Betrag, den du jeden Monat zur Seite legst. Die Rechnungen stehen auch in der Liste darunter."
 	>
 		{#each ticks.values as t (t)}
-			<line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--rule-strong)' : 'var(--rule)'} stroke-width="1" />
+			<line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--line-strong)' : 'var(--line)'} stroke-width="1" />
 			<text x={pad.left - 10} y={y(t)} dy="0.32em" text-anchor="end" class="num fill-ink-3 text-[11px]">
 				{t >= 10_000_000 && !privacy.on ? `${chf(t / 1000)}k` : chf(t)}
 			</text>
@@ -132,16 +128,16 @@
 	{#if tip && tipMonth}
 		{@const shown = tipMonth.due.filter((d) => d.reserved)}
 		<div
-			class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-xl border border-rule bg-surface px-3.5 py-2.5 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.35)]"
+			class="tip -translate-x-1/2 -translate-y-full"
 			style="left: clamp(100px, {tip.x}px, calc(100% - 100px)); top: {tip.y - 10}px"
 			role="tooltip"
 		>
-			<div class="text-[0.8125rem] text-ink-2">{monthName(tipMonth.month)}</div>
-			<div class="text-[1rem] font-semibold whitespace-nowrap">
+			<div class="meta">{monthName(tipMonth.month)}</div>
+			<div class="font-semibold whitespace-nowrap">
 				{tipMonth.reservedDue > 0 ? `CHF ${chf(tipMonth.reservedDue)} fällig` : 'Nichts fällig'}
 			</div>
 			{#if shown.length}
-				<ul class="mt-1 max-w-[14rem] text-[0.8125rem] text-ink-2">
+				<ul class="mt-1 max-w-[14rem] meta">
 					{#each shown.slice(0, 4) as d (d.item.id)}<li class="truncate">{d.item.name}</li>{/each}
 					{#if shown.length > 4}<li>und {shown.length - 4} weitere</li>{/if}
 				</ul>
@@ -150,82 +146,63 @@
 	{/if}
 </div>
 
-<ul class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[0.8125rem] text-ink-2" aria-hidden="true">
+<ul class="mt-3 flex flex-wrap gap-x-6 gap-y-1 meta" aria-hidden="true">
 	<li class="flex items-center gap-2"><span class="bar-key size-2.5 rounded-[3px]"></span>Fällige Rechnungen, dein Anteil</li>
 	<li class="flex items-center gap-2"><span class="h-[2px] w-3.5 rounded-full bg-accent"></span>Jeden Monat zur Seite</li>
 </ul>
 
-<dl class="mt-6 grid grid-cols-2 gap-y-5 border-y border-rule py-4 sm:grid-cols-3">
-	<div>
-		<dt class="text-[0.8125rem] text-ink-2">Jeden Monat zur Seite</dt>
-		<dd class="num mt-0.5 text-[1.25rem] font-medium text-accent">{chf(plan.monthly)}</dd>
-	</div>
+
+<dl class="mt-4">
+	<div class="line"><dt class="k">Jeden Monat zur Seite</dt><dd class="v">{chf(plan.monthly)}</dd></div>
 	{#if target}
-		<div>
-			<dt class="text-[0.8125rem] text-ink-2">Sollte Ende {monthName(target.month)} bereitliegen</dt>
-			<dd class="num mt-0.5 text-[1.25rem]">{chf(target.total)}</dd>
-			{#if target.undated}
-				<dd class="text-[0.8125rem] text-ink-3">
-					Ohne {target.undated} Posten ohne Fälligkeit
-				</dd>
-			{/if}
+		<div class="line">
+			<dt class="k">Soll Ende {monthName(target.month)} bereitliegen{#if target.undated}<small>Ohne {target.undated} Posten ohne Fälligkeit</small>{/if}</dt>
+			<dd class="v">{chf(target.total)}</dd>
 		</div>
 	{/if}
 	{#if peak.reservedDue > 0}
-		<div>
-			<dt class="text-[0.8125rem] text-ink-2">Teuerster Monat</dt>
-			<dd class="num mt-0.5 text-[1.25rem]">{chf(peak.reservedDue)}</dd>
-			<dd class="text-[0.8125rem] text-ink-3">{monthName(peak.month)}</dd>
-		</div>
+		<div class="line"><dt class="k">Teuerster Monat<small>{monthName(peak.month)}</small></dt><dd class="v">{chf(peak.reservedDue)}</dd></div>
 	{/if}
 </dl>
 
-{#if dueMonths.length}
-	<ol class="mt-2">
-		{#each dueMonths as m (m.month)}
-			<li class="grid gap-x-6 gap-y-1 border-b border-rule py-3 sm:grid-cols-[9rem_1fr] sm:px-2">
-				<span class="font-medium {isPast(m.month) ? 'text-ink-3' : ''}">{monthName(m.month)}</span>
-				<ul>
-					{#each m.due as d (d.item.id)}
-						<li class="grid grid-cols-[1fr_auto] items-baseline gap-4 py-0.5 text-[0.9375rem]">
-							<span class="flex min-w-0 items-center gap-3">
-								<span class="swatch" style="background: {color(d.item.categoryId)}"></span>
-								<span class="min-w-0">
-									<span class="block truncate {isPast(m.month) ? 'text-ink-2' : ''}">{d.item.name}</span>
-									{#if !d.reserved || d.mine < d.total}
-										<span class="block text-[0.8125rem] text-ink-3">
-											{[d.mine < d.total ? `dein Anteil von ${chf(d.total)}` : null, d.reserved ? null : 'nicht in der Rückstellung'].filter(Boolean).join(', ')}
-										</span>
-									{/if}
-								</span>
-							</span>
-							<span class="num text-right {d.reserved && !isPast(m.month) ? '' : 'text-ink-3'}">{chf(d.mine)}</span>
-						</li>
-					{/each}
-				</ul>
+{#each dueMonths as m (m.month)}
+	<h3 class="mt-6 text-[length:inherit] font-semibold {isPast(m.month) ? 'soft' : ''}">{monthName(m.month)}</h3>
+	<ul>
+		{#each m.due as d (d.item.id)}
+			<li class="line {isPast(m.month) ? 'soft' : ''}">
+				<span class="k flex items-center gap-3.5">
+					<span class="swatch" style="background: {color(d.item.categoryId)}"></span>
+					<span>
+						{d.item.name}
+						{#if !d.reserved || d.mine < d.total}
+							<small>{[d.mine < d.total ? `dein Anteil von ${chf(d.total)}` : null, d.reserved ? null : 'nicht in der Rückstellung'].filter(Boolean).join(', ')}</small>
+						{/if}
+					</span>
+				</span>
+				<span class="v num">{chf(d.mine)}</span>
 			</li>
 		{/each}
-	</ol>
-{/if}
+	</ul>
+{/each}
 
 {#if plan.undated.length}
-	<p class="mt-4 max-w-[64ch] text-[0.8125rem] text-ink-3">
+	<p class="meta mt-4 max-w-[65ch]">
 		Ohne Fälligkeitsmonat, deshalb nicht im Kalender:
 		{plan.undated.map((u) => u.item.name).join(', ')}.
-		<a href="/posten" class="underline decoration-rule-strong underline-offset-2 hover:text-ink">Monat ergänzen</a>
+		<a href="/posten" class="link">Monat ergänzen</a>
 	</p>
 {/if}
 
 <style>
 	.bar,
 	.bar-key {
-		fill: color-mix(in oklab, var(--ink) 58%, var(--paper));
-		background: color-mix(in oklab, var(--ink) 58%, var(--paper));
+		fill: color-mix(in oklab, var(--ink) 58%, var(--ground));
+		background: color-mix(in oklab, var(--ink) 58%, var(--ground));
 		transition: opacity 120ms;
 	}
 	/* Bills already paid this year step back; the ones still to come carry the weight. */
 	.bar.past {
-		fill: color-mix(in oklab, var(--ink) 26%, var(--paper));
+		fill: color-mix(in oklab, var(--ink) 26%, var(--ground));
 	}
 	.bar.dim {
 		opacity: 0.55;

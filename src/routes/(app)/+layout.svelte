@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import House from '@lucide/svelte/icons/house';
 	import List from '@lucide/svelte/icons/list';
 	import Landmark from '@lucide/svelte/icons/landmark';
@@ -8,12 +9,16 @@
 	import Compass from '@lucide/svelte/icons/compass';
 	import Settings from '@lucide/svelte/icons/settings-2';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
-	import PrivacyToggle from '#lib/components/PrivacyToggle.svelte';
+	import Logo from '#lib/components/Logo.svelte';
+	import { chrome } from '#lib/chrome.svelte.ts';
+	import { afterNavigate } from '$app/navigation';
+	import Messages from '#lib/components/Messages.svelte';
 	import { VERSION } from '#lib/version.ts';
 	import { checkInReminder, currentMonth } from '#lib/domain.ts';
 	import { loadPrefs, prefs, savePrefs } from '#lib/prefs.svelte.ts';
 	import { onMount } from 'svelte';
-	import type { LayoutProps } from './$types';
+	import { tick } from 'svelte';
+	import type { LayoutProps, Snapshot } from './$types';
 
 	let { children, data }: LayoutProps = $props();
 
@@ -44,73 +49,60 @@
 
 	const isActive = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
+
+	/** Five entries on the phone; the fifth holds the rest */
+	const tabs = [nav[0], nav[1], nav[2], nav[5], { href: '/mehr', label: 'Mehr', icon: Ellipsis }];
+	const tabActive = (href: string) =>
+		href === '/mehr' ? ['/mehr', '/verlauf', '/planen', '/einstellungen'].some((h) => page.url.pathname.startsWith(h)) : isActive(href);
+
+	// On the PC the surfaces scroll, not the page: a new page starts at the top, and going back
+	// returns to the old position (SvelteKit only does that for the page itself).
+	const pane = () => document.querySelector<HTMLElement>('.mainp');
+	afterNavigate(({ from, to }) => {
+		if (from?.url.pathname !== to?.url.pathname) pane()?.scrollTo(0, 0);
+	});
+	export const snapshot: Snapshot<number> = {
+		capture: () => pane()?.scrollTop ?? 0,
+		restore: (top) => tick().then(() => pane()?.scrollTo(0, top))
+	};
 </script>
 
-<div class="flex min-h-dvh flex-col print:block">
-	<header class="sticky top-0 z-30 bg-paper/85 backdrop-blur-md print:hidden">
-		<div class="mx-auto flex h-16 max-w-5xl items-center gap-8 px-5 sm:px-8">
-			<a href="/" class="flex items-center gap-2.5 font-semibold tracking-tight" aria-label="Batzen, zur Übersicht">
-				<img src="/icon.svg" alt="" class="size-7" />
-				<span class="text-[1.0625rem]">Batzen</span>
-			</a>
-
-			<nav class="hidden flex-1 items-center gap-1 md:flex" aria-label="Hauptnavigation">
+<a class="skip" href="#inhalt">Zum Inhalt springen</a>
+<div class="app" class:bare={chrome.focus}>
+	{#if !chrome.focus}
+		<div class="side">
+			<a href="/" class="brand" aria-label="Batzen, zur Übersicht"><Logo />Batzen</a>
+			<nav class="contents" aria-label="Hauptnavigation">
 				{#each nav as item (item.href)}
-					<a
-						href={item.href}
-						class="rounded-full px-3.5 py-1.5 text-[0.9375rem] transition-colors {isActive(item.href)
-							? 'bg-sunken text-ink'
-							: 'text-ink-2 hover:text-ink'}"
-						aria-current={isActive(item.href) ? 'page' : undefined}
-						>{item.label}{#if due(item.href)}<span class="ml-1.5 inline-block size-1.5 -translate-y-0.5 rounded-full bg-accent" aria-hidden="true"></span><span class="sr-only">, fällig</span>{/if}</a
-					>
+					{@const Icon = item.icon}
+					<a href={item.href} class="it" aria-current={isActive(item.href) ? 'page' : undefined}>
+						<Icon size={17} strokeWidth={1.75} />{item.label}
+						{#if due(item.href)}<span class="bd" aria-hidden="true"></span><span class="sr-only">, fällig</span>{/if}
+					</a>
 				{/each}
-			</nav>
-
-			<div class="ml-auto flex items-center gap-1 md:ml-0">
-				<PrivacyToggle />
-				<ThemeToggle theme={data.theme} />
-				<a
-					href="/einstellungen"
-					class="grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-sunken hover:text-ink {isActive('/einstellungen') ? 'bg-sunken text-ink' : ''}"
-					aria-label="Einstellungen"
-					title="Einstellungen"
-				>
-					<Settings size={19} strokeWidth={1.75} />
+				<a href="/einstellungen" class="it mt-auto!" aria-current={isActive('/einstellungen') ? 'page' : undefined}>
+					<Settings size={17} strokeWidth={1.75} />Einstellungen
 				</a>
-			</div>
+			</nav>
+			<div class="foot"><span>v{VERSION}</span><ThemeToggle /></div>
 		</div>
-	</header>
+	{/if}
 
-	<main class="mx-auto w-full max-w-5xl flex-1 px-5 pb-12 sm:px-8 print:max-w-none print:p-0">
+	<main class="main" id="inhalt" tabindex="-1" style="outline: none">
 		{@render children()}
 	</main>
-
-	<footer class="mx-auto max-w-5xl px-5 pb-28 text-center text-xs text-ink-3 sm:px-8 md:pb-10 print:hidden">
-		v{VERSION}
-	</footer>
 </div>
 
-<nav
-	class="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden"
-	aria-label="Hauptnavigation"
->
-	<div class="mx-auto grid max-w-lg grid-cols-6">
-		{#each nav as item (item.href)}
+<Messages undo={data.undo} />
+
+{#if !chrome.focus}
+	<nav class="dock print:hidden" aria-label="Hauptnavigation">
+		{#each tabs as item (item.href)}
 			{@const Icon = item.icon}
-			<a
-				href={item.href}
-				class="flex flex-col items-center gap-1 pt-2.5 pb-2 text-[0.6875rem] {isActive(item.href)
-					? 'text-ink'
-					: 'text-ink-3'}"
-				aria-current={isActive(item.href) ? 'page' : undefined}
-			>
-				<span class="relative">
-					<Icon size={21} strokeWidth={isActive(item.href) ? 2.1 : 1.6} />
-					{#if due(item.href)}<span class="absolute -top-0.5 -right-1 size-2 rounded-full bg-accent ring-2 ring-paper" aria-hidden="true"></span>{/if}
-				</span>
-				{item.label}{#if due(item.href)}<span class="sr-only">, fällig</span>{/if}
+			<a href={item.href} aria-current={tabActive(item.href) ? 'page' : undefined}>
+				<span class={due(item.href) ? 'dot' : ''}><Icon size={22} strokeWidth={1.75} /></span>
+				<span>{item.label}{#if due(item.href)}<span class="sr-only">, fällig</span>{/if}</span>
 			</a>
 		{/each}
-	</div>
-</nav>
+	</nav>
+{/if}

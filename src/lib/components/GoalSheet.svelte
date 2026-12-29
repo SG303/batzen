@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { addMonths, currentMonth, lastVersionUpTo, type Asset, type Goal } from '#lib/domain.ts';
 	import { toInput } from '#lib/money.ts';
@@ -23,19 +24,24 @@
 		assets.filter((a) => !lastVersionUpTo(a.versions, today)?.ended || a.id === goal?.assetId)
 	);
 
-	const submit: SubmitFunction = () => async ({ result, update }) => {
-		if (result.type === 'failure') {
-			error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
-			return;
-		}
-		error = '';
-		dirty = false;
-		await update({ reset: false });
-		onclose();
+	const submit: SubmitFunction = () => {
+		// Read before saving: afterwards this form may be gone
+		const message = goal ? 'Gespeichert' : 'Ziel erfasst';
+		return async ({ result, update }) => {
+			if (result.type === 'failure') {
+				error = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
+				return;
+			}
+			error = '';
+			dirty = false;
+			await update({ reset: false });
+			notify(message);
+			onclose();
+		};
 	};
 </script>
 
-<form method="post" action="/planen?/saveGoal" use:enhance={submit} oninput={() => (dirty = true)} class="space-y-4">
+<form method="post" action="/planen?/saveGoal" use:enhance={submit} oninput={() => (dirty = true)} class="fm">
 	{#if goal}<input type="hidden" name="id" value={goal.id} />{/if}
 
 	<div>
@@ -43,12 +49,10 @@
 		<input id="goal-name" name="name" class="field" value={goal?.name ?? ''} required autocomplete="off" placeholder="z. B. Reise nach Japan" />
 	</div>
 
-	<div class="grid grid-cols-2 gap-3">
-		<div>
+	<div>
 			<label class="label" for="goal-target">Zielbetrag in CHF</label>
 			<input id="goal-target" name="target" class="field num" inputmode="decimal" autocomplete="off" placeholder="8000" value={goal ? toInput(goal.target) : ''} required />
 		</div>
-	</div>
 
 	<MonthField name="due" id="goal-due" label="Bis wann" bind:value={due} yearsAhead={40} />
 
@@ -58,7 +62,7 @@
 			<option value="">Von Hand eintragen</option>
 			{#each assetOptions as a (a.id)}<option value={String(a.id)}>Saldo von {a.name}</option>{/each}
 		</select>
-		<p class="mt-2 text-[0.8125rem] text-ink-2">
+		<p class="hint">
 			{assetId
 				? 'Der Saldo zählt als Stand. Fliesst ein Sparposten in diese Anlage, ist er das Spartempo, sonst das, was jeden Monat frei bleibt.'
 				: 'Verglichen wird mit dem, was jeden Monat frei bleibt, plus Sparposten, die in keine Anlage fliessen.'}
@@ -66,36 +70,35 @@
 	</div>
 
 	{#if !assetId}
-		<div class="grid grid-cols-2 gap-3">
-			<div>
+		<div>
 				<label class="label" for="goal-saved">Bereits gespart in CHF</label>
 				<input id="goal-saved" name="saved" class="field num" inputmode="decimal" autocomplete="off" placeholder="0" value={goal?.saved ? toInput(goal.saved) : ''} />
 			</div>
-		</div>
 	{/if}
 
-	{#if error}<p class="text-[0.875rem] text-critical" role="alert">{error}</p>{/if}
+	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	<div class="flex justify-end gap-2 pt-1">
-		<button type="button" class="btn btn-ghost" onclick={onclose}>Abbrechen</button>
-		<button class="btn btn-primary" disabled={!!goal && !dirty}>{goal ? 'Änderungen speichern' : 'Ziel erfassen'}</button>
-	</div>
+	{#if !goal || dirty}
+		<div class="fa bar">
+			<button class="btn btn-primary">{goal ? 'Speichern' : 'Ziel erfassen'}</button>
+			{#if !goal}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
+		</div>
+	{/if}
 </form>
 
 {#if goal}
 	<form
 		method="post"
 		action="/planen?/deleteGoal"
-		class="mt-10 border-t border-rule pt-4"
-		use:enhance={({ cancel }) => {
-			if (!confirm(`Ziel «${goal.name}» löschen?`)) cancel();
-			return async ({ update }) => {
+		class="mt-6"
+		use:enhance={() =>
+			async ({ result, update }) => {
+				if (result.type === 'success') dirty = false;
 				await update();
 				onclose();
-			};
-		}}
+			}}
 	>
 		<input type="hidden" name="id" value={goal.id} />
-		<button class="btn btn-danger -ml-3">Ziel löschen</button>
+		<button class="textbtn del">Ziel löschen</button>
 	</form>
 {/if}

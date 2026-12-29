@@ -86,9 +86,13 @@ export function optionalText(form: FormData, key: string, max = 200): string | n
 	return String(form.get(key) ?? '').trim().slice(0, max) || null;
 }
 
+/** The own share in whole percent; everything when it is not posted. */
 export function share(form: FormData): number {
-	const value = Math.round(Number(form.get('share') ?? 100));
-	return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 100;
+	const raw = form.get('share');
+	if (raw === null) return 100;
+	const value = /^\d+$/.test(String(raw).trim()) ? Number(raw) : NaN;
+	if (!(value <= 100)) throw new FormError('Gib deinen Anteil als ganze Zahl von 0 bis 100 ein.');
+	return value;
 }
 
 /** A whole percentage, e.g. "80" or "80 %". */

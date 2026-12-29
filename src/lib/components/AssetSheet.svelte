@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { notify } from '#lib/messages.svelte.ts';
+	import { here } from '#lib/action.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import {
 		ASSET_TYPES,
@@ -15,6 +17,7 @@
 	import { untrack } from 'svelte';
 	import AmountFields from './AmountFields.svelte';
 	import MonthField from './MonthField.svelte';
+	import Topic from './Topic.svelte';
 	import VersionEditor from './VersionEditor.svelte';
 
 	/** Create an asset (asset = null) or edit an existing one. */
@@ -29,6 +32,19 @@
 	let type = $state<AssetType>(untrack(() => asset?.type ?? 'account'));
 	let from = $state(currentMonth());
 	let error = $state('');
+	/** An amount is being entered in the history; then that form has the main button */
+	let busy = $state(false);
+	/** Unsaved changes: in these fields, or an unfinished amount in the history */
+	let touched = $state(false);
+	let amountDirty = $state(false);
+	$effect(() => {
+		dirty = touched || amountDirty;
+	});
+	/** Nothing to lose any more; also right away, not only with the next effect */
+	function clean() {
+		touched = amountDirty = false;
+		dirty = false;
+	}
 
 	const submit =
 		(closeAfter: boolean): SubmitFunction =>
@@ -39,8 +55,9 @@
 				return;
 			}
 			error = '';
-			dirty = false;
+			clean();
 			await update({ reset: false });
+			notify(asset ? 'Gespeichert' : 'Anlage erfasst');
 			if (closeAfter) onclose();
 		};
 
@@ -63,12 +80,13 @@
 	);
 </script>
 
+{#snippet details()}
 <form
 	method="post"
-	action={asset ? '?/updateAsset' : '?/createAsset'}
+	action={asset ? here('updateAsset') : here('createAsset')}
 	use:enhance={submit(!asset)}
-	oninput={() => (dirty = true)}
-	class="space-y-4"
+	oninput={() => (touched = true)}
+	class="fm"
 >
 	{#if asset}<input type="hidden" name="id" value={asset.id} />{/if}
 
@@ -82,7 +100,7 @@
 		<select id="asset-type" name="type" class="field" bind:value={type}>
 			{#each ASSET_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
 		</select>
-		<p class="mt-2 text-[0.8125rem] text-ink-2">{typeHint}</p>
+		<p class="hint">{typeHint}</p>
 	</div>
 
 	<div>
@@ -107,52 +125,56 @@
 	</div>
 
 	{#if !asset}
-		<div class="border-t border-rule pt-4">
+		<div>
 			<AmountFields variant="asset" idPrefix="new-asset" />
 		</div>
 		<MonthField name="from" id="asset-from" label="Saldo per" bind:value={from} />
 	{/if}
 
-	{#if error}<p class="text-[0.875rem] text-critical" role="alert">{error}</p>{/if}
+	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	<div class="flex justify-end gap-2 pt-1">
-		{#if !asset}<button type="button" class="btn btn-ghost" onclick={onclose}>Abbrechen</button>{/if}
-		<button class="btn btn-primary" disabled={!!asset && !dirty}>{asset ? 'Änderungen speichern' : 'Anlage erfassen'}</button>
-	</div>
-</form>
-
-{#if asset}
-	{#if feeds.length}
-		<p class="mt-6 text-[0.875rem] text-ink-2">
-			Gespeist von
-			{#each feeds as f, i (f.item.id)}{i > 0 ? (i === feeds.length - 1 ? ' und ' : ', ') : ''}{f.item.name}
-				<span class="num">({f.monthly > 0 ? `${chf(f.monthly)} Franken im Monat` : 'zurzeit nichts'})</span>{/each}.
-			Beim Check-in bestätigst du, wie viel wirklich eingezahlt wurde.
-		</p>
-	{:else if asset.type !== 'account' && asset.type !== 'pension'}
-		<p class="mt-6 text-[0.875rem] text-ink-3">
-			Zahlst du regelmässig ein? Wähle beim Sparposten unter <a href="/posten" class="underline">Posten</a> diese
-			Anlage aus. Dann zeigt der Check-in, wie viel der Markt dazu beigetragen hat.
-		</p>
+	{#if !busy && (!asset || touched)}
+		<div class="fa bar">
+			<button class="btn btn-primary">{asset ? 'Speichern' : 'Anlage erfassen'}</button>
+			{#if !asset}<button type="button" class="textbtn" onclick={onclose}>Abbrechen</button>{/if}
+		</div>
 	{/if}
+</form>
+{/snippet}
 
-	<div class="mt-8">
-		<VersionEditor variant="asset" ownerId={asset.id} versions={asset.versions} />
-	</div>
-
+{#snippet remove()}
 	<form
 		method="post"
 		action="?/deleteAsset"
-		class="mt-10 border-t border-rule pt-4"
-		use:enhance={({ cancel }) => {
-			if (!confirm(`«${asset.name}» mit dem ganzen Verlauf löschen? Wenn du das Konto nur aufgelöst hast, löse es stattdessen auf.`)) cancel();
-			return async ({ update }) => {
+		use:enhance={() =>
+			async ({ result, update }) => {
+				if (result.type === 'success') clean();
 				await update();
 				onclose();
-			};
-		}}
+			}}
 	>
-		<input type="hidden" name="id" value={asset.id} />
-		<button class="btn btn-danger -ml-3">Anlage löschen</button>
+		<input type="hidden" name="id" value={asset?.id} />
+		<button class="textbtn del">Anlage löschen</button>
 	</form>
+{/snippet}
+
+{#if asset}
+	<VersionEditor variant="asset" ownerId={asset.id} versions={asset.versions} footer={remove} bind:busy bind:dirty={amountDirty}>
+	{#if feeds.length}
+		<p class="meta pb-6">
+			Gespeist von
+			{#each feeds as f, i (f.item.id)}{i > 0 ? (i === feeds.length - 1 ? ' und ' : ', ') : ''}{f.item.name}
+				({f.monthly > 0 ? `${chf(f.monthly)} Franken im Monat` : 'zurzeit nichts'}){/each}.
+			Beim Check-in bestätigst du, wie viel wirklich eingezahlt wurde.
+		</p>
+	{:else if asset.type !== 'account' && asset.type !== 'pension'}
+		<p class="meta pb-6">
+			Zahlst du regelmässig ein? Wähle beim Sparposten unter <a href="/posten" class="link">Posten</a> diese
+			Anlage aus. Dann zeigt der Check-in, wie viel der Markt dazu beigetragen hat.
+		</p>
+	{/if}
+		<Topic level={3} title="Angaben" answer={[assetTypeInfo(asset.type).label, asset.provider].filter(Boolean).join(', ')}>{@render details()}</Topic>
+	</VersionEditor>
+{:else}
+	{@render details()}
 {/if}

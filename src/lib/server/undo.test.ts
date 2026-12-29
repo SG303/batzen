@@ -1,0 +1,156 @@
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { db, schema } from './db';
+import * as repo from './repo';
+import { loadSample } from './sample';
+import { dropUndo, pendingUndo, undo, undoable } from './undo';
+
+const ME = 'session';
+
+/** Every row of every budget table, in the order the database returns them */
+const dump = () =>
+	Object.fromEntries(
+		Object.entries(schema)
+			.filter(([name]) => !['users', 'sessions'].includes(name))
+			.map(([name, table]) => [name, db.select().from(table).all()])
+	);
+
+const remove = (run: () => unknown) => undoable(ME, 'gelöscht', run);
+const takeBack = () => undo(ME, pendingUndo(ME)!.token);
+const byName = <T extends { name: string }>(list: T[], name: string) => list.find((x) => x.name === name)!;
+
+beforeEach(() => loadSample());
+afterEach(() => {
+	dropUndo(ME);
+	vi.useRealTimers();
+});
+
+describe('undo', () => {
+	const data = () => repo.loadData();
+	const cases: [string, () => void][] = [
+		['an item with its history, notes and asset', () => repo.deleteItem(byName(data().items, '3. Säule a').id)],
+		['an item that scenarios change', () => repo.deleteItem(byName(data().items, 'Auto').id)],
+		['an entry in the history of an item', () => repo.deleteItemVersion(byName(data().items, 'Internet & Fernsehen').versions[0].id)],
+		['an income with its history', () => repo.deleteIncomeSource(byName(data().incomes, 'Lohn').id)],
+		['an entry in the history of an income', () => repo.deleteIncomeVersion(byName(data().incomes, 'Lohn').versions[0].id)],
+		['an asset with its balances and the item that feeds it', () => repo.deleteAsset(byName(data().assets, 'Säule 3a').id)],
+		['an asset with the goal measured on it', () => repo.deleteAsset(byName(data().assets, 'Sparkonto').id)],
+		['a balance', () => repo.deleteAssetVersion(byName(data().assets, 'Sparkonto').versions[1].id)],
+		['a goal', () => repo.deleteGoal(data().goals[0].id)],
+		['a scenario with its changes', () => repo.deleteScenario(data().scenarios[1].id)],
+		['a change in the middle of a scenario', () => {
+			const { id, changes } = data().scenarios[1];
+			repo.setScenarioChanges(id, changes.filter((_, i) => i !== 1));
+		}],
+		['a check-in with its snapshot and note', () => repo.deleteCheckIn(data().checkIns[2].id)]
+	];
+
+	it.each(cases)('puts back %s exactly', (_, run) => {
+		const before = dump();
+		const shown = repo.loadData();
+		remove(run);
+		expect(dump()).not.toEqual(before);
+		expect(takeBack()).toBe('restored');
+		expect(dump()).toEqual(before);
+		// The same order on every page, too
+		expect(repo.loadData()).toEqual(shown);
+		expect(pendingUndo(ME)).toBeNull();
+	});
+
+	it('puts a category back in its place, also after moving others', () => {
+		for (const name of ['Haustier', 'Garten', 'Kinder']) repo.saveCategory({ name, color: 1 });
+		const order = () => repo.loadData().categories.map((c) => c.name);
+		const id = byName(repo.loadData().categories, 'Garten').id;
+		const before = dump();
+		remove(() => repo.deleteCategory(id));
+		expect(takeBack()).toBe('restored');
+		expect(dump()).toEqual(before);
+
+		remove(() => repo.deleteCategory(id));
+		repo.moveCategory(byName(repo.loadData().categories, 'Kinder').id, -1);
+		expect(order().slice(-2)).toEqual(['Kinder', 'Haustier']);
+		expect(takeBack()).toBe('restored');
+		expect(order().slice(-3)).toEqual(['Kinder', 'Garten', 'Haustier']);
+	});
+
+	it('removes the default categories that replaced the last one', () => {
+		repo.resetAll();
+		repo.saveCategory({ name: 'Alles', color: 3 });
+		const before = dump();
+		remove(() => repo.deleteCategory(repo.loadData().categories[0].id));
+		repo.ensureCategories();
+		expect(repo.loadData().categories).toHaveLength(8);
+		expect(takeBack()).toBe('restored');
+		expect(dump()).toEqual(before);
+	});
+
+	it('writes nothing when something it belongs to has changed', () => {
+		const item = byName(repo.loadData().items, 'Strom');
+		const { id: _, ...version } = item.versions[0];
+		remove(() => repo.deleteItemVersion(item.versions[0].id));
+		repo.upsertItemVersion(item.id, { ...version, amount: 1 });
+		let now = dump();
+		expect(takeBack()).toBe('conflict');
+		expect(dump()).toEqual(now);
+
+		// The link of the item was set to another asset in the meantime
+		const asset = byName(repo.loadData().assets, 'Säule 3a');
+		remove(() => repo.deleteAsset(asset.id));
+		const saving = byName(repo.loadData().items, '3. Säule a');
+		db.update(schema.items).set({ assetId: byName(repo.loadData().assets, 'Sparkonto').id }).where(eq(schema.items.id, saving.id)).run();
+		now = dump();
+		expect(takeBack()).toBe('conflict');
+		expect(dump()).toEqual(now);
+	});
+
+	it('works once, for the last deletion and only for the session that deleted', () => {
+		const [first, second] = repo.loadData().goals;
+		remove(() => repo.deleteGoal(first.id));
+		const old = pendingUndo(ME)!.token;
+		remove(() => repo.deleteGoal(second.id));
+		const { token } = pendingUndo(ME)!;
+
+		expect(pendingUndo('other')).toBeNull();
+		expect(undo('other', token)).toBe('gone');
+		expect(undo(ME, old)).toBe('gone');
+		expect(undo(ME, token)).toBe('restored');
+		expect(undo(ME, token)).toBe('gone');
+		expect(repo.loadData().goals.map((g) => g.name)).toEqual([second.name]);
+	});
+
+	it('forgets the deletion after ten minutes, when closed and when all data is replaced', () => {
+		const deleteGoal = () => remove(() => repo.deleteGoal(repo.loadData().goals[0].id));
+		vi.useFakeTimers();
+		deleteGoal();
+		vi.advanceTimersByTime(10 * 60 * 1000 - 1);
+		expect(pendingUndo(ME)).not.toBeNull();
+		vi.advanceTimersByTime(1);
+		expect(pendingUndo(ME)).toBeNull();
+
+		deleteGoal();
+		dropUndo(ME, 'another-token');
+		expect(pendingUndo(ME)).not.toBeNull();
+		dropUndo(ME, pendingUndo(ME)!.token);
+		expect(pendingUndo(ME)).toBeNull();
+
+		loadSample();
+		deleteGoal();
+		repo.resetAll();
+		expect(pendingUndo(ME)).toBeNull();
+	});
+
+	it('offers nothing when nothing was deleted', () => {
+		remove(() => repo.deleteItem(999_999));
+		remove(() => repo.deleteCategory(repo.loadData().categories[0].id)); // still in use
+		expect(pendingUndo(ME)).toBeNull();
+	});
+});
+
+describe('deletedLabel', () => {
+	it('names what was deleted', () => {
+		const data = repo.loadData();
+		expect(repo.deletedLabel('items', byName(data.items, 'Strom').id)).toBe('«Strom» gelöscht');
+		expect(repo.deletedLabel('assetVersions', byName(data.assets, 'Sparkonto').versions[0].id)).toBe('Eintrag ab Januar 2023 gelöscht');
+		expect(repo.deletedLabel('checkIns', data.checkIns[0].id)).toBe('Check-in Februar 2023 gelöscht');
+	});
+});

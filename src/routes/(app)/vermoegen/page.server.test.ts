@@ -7,7 +7,7 @@ function post(action: keyof typeof actions, fields: Record<string, string>) {
 	const body = new FormData();
 	for (const [k, v] of Object.entries(fields)) body.set(k, v);
 	const request = new Request('http://localhost/vermoegen', { method: 'POST', body });
-	return (actions[action] as (e: { request: Request }) => unknown)({ request });
+	return (actions[action] as (e: { request: Request; locals: object }) => unknown)({ request, locals: { user: { id: 1, username: 'admin', sessionId: 'session' } } });
 }
 
 const create = (fields: Record<string, string> = {}) =>

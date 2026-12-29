@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ensureCategories, loadData, resetAll, saveAsset } from '#lib/server/repo.ts';
-import { ITEM_NOTE_MAX } from '#lib/domain.ts';
+import { parseExport, restoreData } from '#lib/server/restore.ts';
+import { ITEM_NOTE_MAX, versionMonthly } from '#lib/domain.ts';
 import { actions } from './+page.server';
 
 function post(action: keyof typeof actions, fields: Record<string, string>) {
 	const body = new FormData();
 	for (const [k, v] of Object.entries(fields)) body.set(k, v);
 	const request = new Request('http://localhost/posten', { method: 'POST', body });
-	return (actions[action] as (e: { request: Request }) => unknown)({ request });
+	return (actions[action] as (e: { request: Request; locals: object }) => unknown)({ request, locals: { user: { id: 1, username: 'admin', sessionId: 'session' } } });
 }
 
 beforeEach(() => {
@@ -32,6 +33,32 @@ describe('creating items and incomes', () => {
 		const data = loadData();
 		expect(data.items[0].versions.map((v) => [v.from, v.amount, v.share])).toEqual([['2026-01', 256_000, 50]]);
 		expect(data.incomes[0].versions.map((v) => [v.from, v.amount, v.thirteenth])).toEqual([['2026-04', 665_000, true]]);
+	});
+});
+
+describe('own share', () => {
+	const fields = (share: string) => ({
+		name: 'Miete', categoryId: String(loadData().categories[0].id), kind: 'fixed', amount: '1000', interval: 'monthly', share, from: '2026-01'
+	});
+
+	it('keeps any whole percentage through saving, calculating, export and restore', async () => {
+		await post('createItem', fields('33'));
+		const [item] = loadData().items;
+		expect(item.versions[0].share).toBe(33);
+		expect(versionMonthly(item.versions[0])).toEqual({ total: 100_000, mine: 33_000 });
+
+		await post('saveVersion', { itemId: String(item.id), from: '2026-03', amount: '100.10', interval: 'monthly', share: '1' });
+		const before = loadData();
+		restoreData(parseExport(JSON.parse(JSON.stringify(before))));
+		expect(loadData()).toEqual(before);
+		expect(loadData().items[0].versions.map((v) => v.share)).toEqual([33, 1]);
+	});
+
+	it('rejects anything that is not a whole number from 0 to 100', async () => {
+		for (const share of ['', '33.3', '-1', '101', 'halb']) {
+			expect(await post('createItem', fields(share)), share).toMatchObject({ status: 400 });
+		}
+		expect(loadData().items).toEqual([]);
 	});
 });
 

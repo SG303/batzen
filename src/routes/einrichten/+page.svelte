@@ -3,14 +3,13 @@
 	import AuthShell from '#lib/components/AuthShell.svelte';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { form }: PageProps = $props();
 	let pending = $state(false);
 </script>
 
 <svelte:head><title>Konto einrichten · Batzen</title></svelte:head>
 
 <AuthShell
-	theme={data.theme}
 	title="Konto einrichten"
 	intro="Damit meldest du dich künftig an. Deine bisherigen Einträge bleiben erhalten."
 >
@@ -52,7 +51,7 @@
 				aria-describedby="password-hint"
 				required
 			/>
-			<p id="password-hint" class="mt-1.5 text-[0.8125rem] text-ink-3">Mindestens 10 Zeichen.</p>
+			<p id="password-hint" class="hint">Mindestens 10 Zeichen.</p>
 		</div>
 		<div>
 			<label class="label" for="repeat">Passwort wiederholen</label>
@@ -60,7 +59,7 @@
 		</div>
 
 		{#if form?.error}
-			<p class="text-[0.9375rem] text-critical" role="alert">{form.error}</p>
+			<p class="err" role="alert">{form.error}</p>
 		{/if}
 
 		<button class="btn btn-primary w-full" disabled={pending}>Konto erstellen</button>
