@@ -73,6 +73,8 @@ Every release is published as a Docker image to `ghcr.io/sg303/batzen` (tags `<v
 docker compose pull && docker compose up -d   # serves on port 3000, data in the volume "batzen-data"
 ```
 
+To use another port on the server, put e.g. `HOST_PORT=8080` into a file `.env` next to `compose.yaml`. The container runs hardened: its file system is read-only except for `/data`, `/backups` and a temporary `/tmp`, and it has no special rights (`cap_drop`, `no-new-privileges`). If your `compose.yaml` is from 0.2.5 or older, copy the current one to get this; new images alone do not change it. Data and backups stay where they are.
+
 `compose.yaml` runs the release it belongs to, so the server stays on that version until you change it. To update, put the new version, e.g. `BATZEN_TAG=0.3.0`, into a file `.env` next to `compose.yaml` (or copy the current `compose.yaml`) and run the same command again. The same way, `BATZEN_TAG=0.1.0` goes back to an earlier version, and `BATZEN_TAG=0.3` follows the newest 0.3.x. The old tags `latest` and `sha-<commit>` still exist but are no longer updated. Before an update changes the database, the app writes a copy to `/backups/batzen-before-update-<date>T<time>.db` and keeps the newest 5 (see [Restore](#restore)).
 
 To build the image from a checkout instead: `docker compose -f compose.yaml -f compose.build.yaml up -d --build`.

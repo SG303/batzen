@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Docker smoke test: builds the image (unless IMAGE is set and SKIP_BUILD=1), starts it with
-# compose.yaml and checks the health check, the setup page, the user, saving data, a backup and
+# compose.yaml and checks the health check, the setup page, the user, the hardening, saving data, a backup and
 # that the data survives a new container. Uses its own compose project and volumes, never a .env file.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -80,6 +80,12 @@ echo "ok: the setup page answers"
 uid="$(compose exec -T batzen id -u)"
 [ "$uid" = 1000 ] || fail "runs as UID $uid instead of 1000"
 echo "ok: runs as UID 1000"
+
+# The home folder belongs to the user of the app, so only a read-only file system stops this
+compose exec -T batzen sh -c 'touch /home/node/x 2>/dev/null' && fail "the file system is not read-only"
+[ "$(compose exec -T batzen sed -n 's/^CapBnd:[[:space:]]*0*//p; s/^NoNewPrivs:[[:space:]]*/n/p' /proc/self/status | tr -d '\n')" = n1 ] ||
+	fail "the container has capabilities or may gain privileges"
+echo "ok: runs hardened (read-only, no capabilities, no new privileges)"
 
 post /einrichten 'username=smoke&password=smoke-test-1234&repeat=smoke-test-1234'
 post '/einstellungen?/sample' ''

@@ -7,6 +7,11 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 ### Added
 
 - `/api/health` for monitoring: answers without a login with the status and the version, and with 503 when the database does not respond. The container health check uses it. Nothing to change on the server.
+- `HOST_PORT` in `.env` sets the port on the server (default 3000, as before).
+
+### Security
+
+- `compose.yaml` now runs the container hardened: read-only file system except for the data and backup folders, no special rights. To get it, copy the new `compose.yaml` to the server and run `docker compose up -d`; a new image alone does not change it. Data and backups stay where they are.
 
 ## [0.2.5] - 2026-12-29
 
