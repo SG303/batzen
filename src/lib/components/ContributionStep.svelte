@@ -37,32 +37,32 @@
 	}
 </script>
 
-<p class="mt-3 text-[1.0625rem] text-ink-2">
-	Wie viel hast du seit dem Check-in im {monthLabel(since)} eingezahlt?
-</p>
+<p class="read soft mt-3">Wie viel hast du seit dem Check-in im {monthLabel(since)} eingezahlt?</p>
 
-<form class="mt-8 rounded-2xl bg-surface p-5 ring-1 ring-rule" onsubmit={submit}>
-	<label class="label" for="ci-paid">Eingezahlt in CHF</label>
-	<input
-		id="ci-paid"
-		class="field num"
-		inputmode="decimal"
-		autocomplete="off"
-		placeholder="0.00"
-		required
-		bind:this={input}
-		bind:value={text}
-	/>
-	<p class="mt-2 text-[0.8125rem] text-ink-2">
-		Laut Budget wären es ca. {chf(planned)} Franken. Trag ein, was du wirklich eingezahlt hast, auch wenn
-		es 0 ist.
-	</p>
+<form class="mt-6 grid gap-4" onsubmit={submit}>
+	<div>
+		<label class="label" for="ci-paid">Eingezahlt in CHF</label>
+		<input
+			id="ci-paid"
+			class="field num"
+			inputmode="decimal"
+			autocomplete="off"
+			placeholder="0.00"
+			required
+			bind:this={input}
+			bind:value={text}
+		/>
+		<p class="hint">
+			Laut Budget wären es ca. {chf(planned)} Franken. Trag ein, was du wirklich eingezahlt hast, auch wenn
+			es 0 ist.
+		</p>
+	</div>
 	{#if paid !== null}
-		<p class="num mt-4 border-t border-rule pt-3 text-[0.9375rem]">
-			Saldo {chfDelta(change)}, davon Markt <span class="font-medium">{chfDelta(change - paid)}</span>
+		<p class="num border-t border-rule pt-3">
+			Saldo {chfDelta(change)}, davon Markt <span class="font-semibold">{chfDelta(change - paid)}</span>
 		</p>
 	{/if}
-	<div class="mt-5 flex justify-end">
+	<div class="fa bar">
 		<button class="btn btn-primary" disabled={paid === null}>Weiter</button>
 	</div>
 </form>
