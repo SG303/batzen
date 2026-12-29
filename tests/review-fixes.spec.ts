@@ -40,7 +40,9 @@ for (const variant of ['item', 'income', 'asset'] as const) {
 		await restore(page.request, data);
 		await page.goto(variant === 'asset' ? '/vermoegen' : `/posten${variant === 'income' ? '?tab=einkommen' : ''}`);
 		await page.waitForLoadState('networkidle');
+		if (variant === 'item') await page.getByRole('button', { name: /^Test / }).click(); // the category
 		await page.getByRole('link', { name: new RegExp(`Test ${variant}`) }).first().click();
+		await page.locator('summary').filter({ hasText: 'Verlauf' }).click();
 		await page.getByRole('button', { name: 'Eintrag ab Januar 2020 bearbeiten', exact: true }).click();
 		await expect(page.locator('#version-amount')).toHaveValue('100');
 		await page.locator('#version-amount').fill('999');
@@ -68,6 +70,7 @@ test('scenario categories cannot be deleted and exported data can still be resto
 	] }] });
 	await page.goto('/einstellungen');
 	await page.waitForLoadState('networkidle');
+	await page.locator('summary').filter({ hasText: 'Kategorien' }).click();
 	await page.getByRole('button', { name: 'Kategorie löschen', exact: true }).click();
 	await expect(page.getByRole('alert')).toContainText('Szenario');
 	await expect(page.getByRole('textbox', { name: 'Name der Kategorie' })).toHaveValue('Test');
@@ -94,8 +97,9 @@ test('a deficit does not make a saving goal appear affordable', async ({ page })
 	});
 	await page.goto('/planen');
 	await expect(page.getByRole('heading', { name: 'Für «Trip» reicht das Spartempo noch nicht.' })).toBeVisible();
-	await expect(page.getByText('Im Moment fliesst nichts in dieses Ziel.', { exact: false })).toBeVisible();
 	await expect(page.getByText('Zu langsam', { exact: true })).toBeVisible();
+	await page.getByRole('link', { name: /^Trip/ }).click();
+	await expect(page.getByText('Im Moment fliesst nichts in dieses Ziel.', { exact: false })).toBeVisible();
 });
 
 test('asset-only historical snapshots and year reviews remain accessible', async ({ page }) => {
@@ -115,6 +119,7 @@ test('asset-only historical snapshots and year reviews remain accessible', async
 	expect(review?.status()).toBe(200);
 	await expect(page.getByText('Historical check-in', { exact: true })).toBeVisible();
 	await page.goto('/?jahr=2024');
+	await page.locator('summary').filter({ hasText: '2024' }).first().click();
 	await expect(page.getByRole('group', { name: 'Jahr wählen' })).toContainText('2024');
 	await expect(page.getByRole('heading', { name: 'Vermögen', exact: true })).toBeVisible();
 });

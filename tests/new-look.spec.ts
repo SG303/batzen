@@ -44,6 +44,16 @@ const exported = async (page: Page) => {
 const open = (page: Page, path: string) => page.goto(path, { waitUntil: 'networkidle' });
 const phone = (page: Page) => page.viewportSize()!.width < 900;
 const panel = (page: Page) => page.getByRole('complementary');
+/** Opens a subject or an aside by its title */
+const show = async (page: Page, title: string | RegExp) => {
+	const summary = page.locator('summary').filter({ hasText: title }).first();
+	if (!(await summary.evaluate((e) => (e.parentElement as HTMLDetailsElement).open))) await summary.click();
+};
+/** Opens every category in the list of items */
+const showItems = async (page: Page) => {
+	const folded = page.getByRole('main').locator('h2 button[aria-expanded=false]').filter({ visible: true });
+	while (await folded.count()) await folded.first().click();
+};
 const undo = (page: Page) => page.getByRole('button', { name: 'Rückgängig' });
 
 test.beforeAll(async ({ request }) => {
@@ -61,6 +71,7 @@ test.beforeEach(async ({ page }) => {
 
 test('an entry opens beside the list or as its own page and has a URL', async ({ page }) => {
 	await open(page, '/posten');
+	await showItems(page);
 	const last = page.getByRole('link', { name: /^Posten 1 / });
 	await last.scrollIntoViewIfNeeded();
 	const scrolled = await page.evaluate(() => window.scrollY);
@@ -76,6 +87,7 @@ test('an entry opens beside the list or as its own page and has a URL', async ({
 		await expect(last).toBeVisible();
 	}
 
+	await show(page, 'Angaben');
 	await page.getByLabel('Name', { exact: true }).fill('Umbenannt');
 	await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 	await expect(page.getByRole('status')).toHaveText('Gespeichert');
@@ -98,13 +110,16 @@ test('old links and bookmarks still open the right place', async ({ page }) => {
 	await open(page, '/?jahr=2024&stand=1');
 	await expect(page.getByRole('heading', { name: 'Stand beim Check-in Januar 2024' })).toBeVisible();
 	await open(page, '/posten?posten=9999');
+	await showItems(page);
 	await expect(page.getByRole('link', { name: /^Miete / })).toBeVisible();
 	await expect(panel(page)).toHaveCount(0);
 });
 
 test('unsaved changes are only lost after confirming', async ({ page }) => {
 	await open(page, '/posten');
+	await showItems(page);
 	await page.getByRole('link', { name: /^Miete / }).click();
+	await show(page, 'Angaben');
 	const name = page.getByLabel('Name', { exact: true });
 	await name.fill('Nicht gespeichert');
 
@@ -143,22 +158,22 @@ function watchQuestions(page: Page) {
 test('deleting an entry with unsaved changes does not ask and offers to undo at once', async ({ page }) => {
 	const before = await exported(page);
 	const answer = watchQuestions(page);
-	for (const [path, field, name] of [
-		['/posten?posten=1', 'Name', 'Miete'],
-		['/posten?einkommen=1', 'Name', 'Lohn'],
-		['/vermoegen?anlage=1', 'Name', 'Vorsorgekonto'],
-		['/planen?ziel=1', 'Wofür', 'Reise'],
-		['/posten?posten=1', 'Betrag in CHF', 'Miete']
+	for (const [path, field, name, button] of [
+		['/posten?posten=1', 'Name', 'Miete', 'Posten löschen'],
+		['/posten?einkommen=1', 'Name', 'Lohn', 'Einkommen löschen'],
+		['/vermoegen?anlage=1', 'Name', 'Vorsorgekonto', 'Anlage löschen'],
+		['/planen?ziel=1', 'Wofür', 'Reise', 'Ziel löschen'],
+		['/posten?posten=1', 'Betrag in CHF', 'Miete', 'Posten löschen']
 	]) {
 		await open(page, path);
-		// An unfinished amount in the history counts as well; its form hides "Löschen" until it is closed
+		if (field !== 'Wofür') await show(page, 'Angaben');
+		// An unfinished amount counts as well, here together with a changed name
 		if (field === 'Betrag in CHF') {
 			await page.getByLabel('Name', { exact: true }).fill('Geändert');
 			await page.getByRole('button', { name: 'Neuer Betrag' }).click();
 			await page.getByLabel(field).fill('777');
-			await page.getByRole('button', { name: 'Abbrechen' }).click();
 		} else await page.getByLabel(field, { exact: true }).fill('Geändert');
-		await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+		await page.getByRole('button', { name: button }).click();
 		await expect(page.getByRole('status'), path).toHaveText(`«${name}» gelöscht`);
 		await expect(panel(page)).toHaveCount(0);
 		await undo(page).click();
@@ -195,6 +210,7 @@ for (const [kind, path, button, other] of [
 		const answer = watchQuestions(page);
 		const list = path.split('?')[0];
 		await open(page, list + (kind === 'income' ? '?tab=einkommen' : ''));
+		if (kind === 'item') await showItems(page);
 		const listUrl = page.url();
 		await page.getByRole('link', { name: { item: /^Miete /, income: /^Lohn /, asset: /^Vorsorgekonto / }[kind] }).click();
 		const close = page.getByRole('button', { name: 'Schliessen', exact: true });
@@ -268,6 +284,7 @@ test('renaming a scenario, notes and a running check-in ask before they are lost
 	await page.getByRole('button', { name: 'Notiz bearbeiten' }).click();
 	const note = page.getByLabel('Notiz', { exact: true });
 	await note.fill('Neue Notiz');
+	await show(page, 'Januar 2024');
 	const stand = page.getByLabel('Stand', { exact: true });
 	await stand.selectOption('2');
 	await asked(2);
@@ -275,6 +292,7 @@ test('renaming a scenario, notes and a running check-in ask before they are lost
 	await expect(stand).toHaveValue('1'); // still shows what is on the page
 	await page.getByRole('button', { name: 'Speichern', exact: true }).click();
 	await expect(page.getByRole('status')).toHaveText('Gespeichert');
+	await show(page, 'Januar 2024');
 	await stand.selectOption('2');
 	await expect(page.getByRole('heading', { name: 'Stand beim Check-in Juni 2024' })).toBeVisible();
 	await asked(2);
@@ -317,6 +335,7 @@ test('every page can be reached from the navigation', async ({ page }) => {
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	await open(page, '/');
 	await page.getByRole('navigation').filter({ visible: true }).getByRole('link', { name: phone(page) ? 'Mehr' : 'Einstellungen' }).click();
+	if (!phone(page)) await show(page, 'Darstellung');
 	await expect(page.getByRole('radio', { name: 'Dunkel' })).toBeChecked();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
@@ -328,12 +347,24 @@ test('the eye hides the amounts on every page, and no page breaks the content po
 	});
 	page.on('pageerror', (e) => problems.push(`${page.url()}: ${e.message}`));
 	const amount = /\d['’]\d{3}/;
-	const text = () => page.locator('body').innerText();
-	const sideways = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.mainp, .pane')].some((e) => e.scrollWidth > e.clientWidth + 1));
+	/** Everything on the page, folded parts included */
+	const text = async () => {
+		await page.evaluate(() => {
+			for (const e of document.querySelectorAll('details')) {
+				e.removeAttribute('name');
+				e.open = true;
+			}
+		});
+		await showItems(page);
+		return page.locator('body').innerText();
+	};
+	const sideways = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.mainp, .detail')].some((e) => e.scrollWidth > e.clientWidth + 1));
 
 	for (const path of PAGES) {
 		await open(page, path);
 		expect(await sideways(), path).toBe(false);
+		await text();
+		expect(await sideways(), `${path} with everything open`).toBe(false);
 		const eye = page.getByRole('button', { name: 'Beträge ausblenden' }).filter({ visible: true });
 		const shown = await text();
 		// The first page of the check-in has no amounts, and a goal shows them on the phone only in its fields
@@ -369,7 +400,9 @@ test('the own share takes any whole percentage', async ({ page }) => {
 	await share.fill('33');
 	await expect(page.getByText('Entspricht 990 Franken im Monat für dich.')).toBeVisible();
 	await save.click();
-	await expect(page.getByRole('link', { name: /^Ferienwohnung .*du 33 %.* 990$/ })).toBeVisible();
+	await showItems(page);
+	await page.getByRole('link', { name: /^Ferienwohnung 990$/ }).click();
+	await expect(panel(page).getByText("3'000.– monatlich, dein Anteil 33 %").first()).toBeVisible();
 	const item = (await exported(page)).items.find((i: { name: string }) => i.name === 'Ferienwohnung');
 	expect(item.versions[0]).toMatchObject({ amount: 300_000, share: 33 });
 });
@@ -379,24 +412,28 @@ test('a deleted entry comes back exactly, also with the keyboard', async ({ page
 		throw new Error(`Unexpected question: ${d.message()}`);
 	});
 	const before = await exported(page);
-	const cases: [string, string, string][] = [
-		['/posten?posten=1', 'Löschen', '«Miete» gelöscht'],
-		['/posten?posten=1', 'Eintrag ab Januar 2024 löschen', 'Eintrag ab Januar 2024 gelöscht'],
-		['/posten?einkommen=1', 'Löschen', '«Lohn» gelöscht'],
-		['/vermoegen?anlage=1', 'Löschen', '«Vorsorgekonto» gelöscht'],
-		['/planen?ziel=1', 'Löschen', '«Reise» gelöscht'],
+	const history = (page: Page) => page.getByRole('button', { name: 'Eintrag ab Januar 2024 bearbeiten' });
+	const cases: [string, string, string, ((page: Page) => Promise<void>)?][] = [
+		['/posten?posten=1', 'Posten löschen', '«Miete» gelöscht'],
+		['/posten?posten=1', 'Eintrag löschen', 'Eintrag ab Januar 2024 gelöscht', async (page) => {
+			await show(page, 'Verlauf');
+			await history(page).click();
+		}],
+		['/posten?einkommen=1', 'Einkommen löschen', '«Lohn» gelöscht'],
+		['/vermoegen?anlage=1', 'Anlage löschen', '«Vorsorgekonto» gelöscht'],
+		['/planen?ziel=1', 'Ziel löschen', '«Reise» gelöscht'],
 		['/planen/1', 'Szenario löschen', '«Umzug» gelöscht'],
-		['/planen/1', 'Änderung an Miete entfernen', 'Änderung entfernt']
+		['/planen/1?aenderung=0', 'Änderung entfernen', 'Änderung entfernt']
 	];
-	for (const [path, button, message] of cases) {
+	for (const [path, button, message, prepare] of cases) {
 		await open(page, path);
+		await prepare?.(page);
 		await page.getByRole('button', { name: button, exact: true }).focus();
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('status')).toHaveText(message);
 		expect(await exported(page), message).not.toEqual(before);
 		// The entry had the focus; it moves on to the offer
-		if (button !== 'Eintrag ab Januar 2024 löschen') await expect(undo(page), message).toBeFocused();
-		await undo(page).focus();
+		await expect(undo(page), message).toBeFocused();
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('status')).toHaveText('Wiederhergestellt');
 		expect(await exported(page), message).toEqual(before);
@@ -411,6 +448,7 @@ test('a deleted entry comes back exactly, also with the keyboard', async ({ page
 	expect(await exported(page)).toEqual(before);
 
 	await open(page, '/einstellungen');
+	await show(page, 'Kategorien');
 	await page.getByRole('button', { name: 'Kategorie löschen' }).last().click();
 	await expect(page.getByRole('status')).toHaveText('«Leer» gelöscht');
 	await undo(page).click();
@@ -420,7 +458,7 @@ test('a deleted entry comes back exactly, also with the keyboard', async ({ page
 
 test('the offer to undo waits, and leaves nothing behind once it is gone', async ({ page }) => {
 	await open(page, '/planen?ziel=1');
-	await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+	await page.getByRole('button', { name: 'Ziel löschen' }).click();
 	await expect(undo(page)).toBeVisible();
 	await page.waitForTimeout(6000); // longer than the short messages stay
 	await expect(undo(page)).toBeVisible();
@@ -436,19 +474,74 @@ test('the offer to undo waits, and leaves nothing behind once it is gone', async
 
 	// The message does not cover the end of the list for good
 	await open(page, '/posten?posten=1');
-	await page.getByRole('button', { name: 'Eintrag ab Januar 2024 löschen' }).click();
+	await show(page, 'Verlauf');
+	await page.getByRole('button', { name: 'Eintrag ab Januar 2024 bearbeiten' }).click();
+	await page.getByRole('button', { name: 'Eintrag löschen' }).click();
 	await expect(undo(page)).toBeVisible();
 	await page.getByRole('button', { name: 'Schliessen', exact: true }).click();
+	await showItems(page);
 	await page.getByRole('link', { name: /^Noch keine Posten/ }).click({ timeout: 3000 });
 	await expect(panel(page).getByRole('heading', { name: 'Neuer Posten' })).toBeVisible();
 
 	// Closed by hand
 	await open(page, '/vermoegen?anlage=1');
-	await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+	await page.getByRole('button', { name: 'Anlage löschen' }).click();
 	await page.getByRole('button', { name: 'Meldung schliessen' }).click();
 	await expect(undo(page)).toHaveCount(0);
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(undo(page)).toHaveCount(0);
+});
+
+test('month or year is switched at the number, and each figure stands in one place', async ({ page }) => {
+	await open(page, '/');
+	const main = page.getByRole('main');
+	const summary = main.getByRole('region', { name: /^Budget/ });
+	const figure = (name: string) => summary.locator('dl > div').filter({ hasText: name }).locator('dd');
+	const period = (name: string) => summary.getByRole('radio', { name });
+	await period('im Monat').check({ force: true });
+	await expect(summary.getByText(/^von 7.000 Franken$/)).toBeVisible();
+	await expect(figure('Fixkosten')).toHaveText(/^2.253$/);
+	await expect(figure('Variabel')).toHaveText('0');
+	await expect(figure('Sparen')).toHaveText(/^1.100$/);
+
+	// The saving rate waits behind its line, the three figures are not repeated further down
+	await expect(summary.getByText(/^Du sparst/)).toBeHidden();
+	await show(page, 'Sparquote und was nicht mitzählt');
+	await expect(summary.getByText(/^Du sparst/)).toBeVisible();
+	await show(page, 'Wohin es fliesst');
+	await expect(main.getByText('Fixkosten', { exact: true })).toHaveCount(1);
+
+	await period('im Jahr').check({ force: true });
+	await expect(figure('Fixkosten')).toHaveText(/^27.036$/);
+	await expect(figure('Sparen')).toHaveText(/^13.200$/);
+
+	// The items follow, with their own switch at the total
+	await open(page, '/posten');
+	await expect(main.getByRole('radio', { name: 'im Jahr' })).toBeChecked();
+	await expect(main.getByText(/^40.236$/)).toBeVisible();
+	await main.getByRole('radio', { name: 'im Monat' }).check({ force: true });
+	await expect(main.getByText(/^3.353$/)).toBeVisible();
+});
+
+test('the categories in the overview can be sorted in both directions', async ({ page }) => {
+	await open(page, '/');
+	await show(page, 'Wohin es fliesst');
+	const list = page.getByRole('main').getByRole('button', { name: /^(Wohnen|Sparen) / });
+	if (!(await list.first().isVisible())) await page.getByRole('radio', { name: 'Liste' }).check({ force: true });
+	const order = async (...names: string[]) => {
+		for (const [i, name] of names.entries()) await expect(list.nth(i)).toContainText(name);
+	};
+	const sort = page.getByRole('group', { name: 'Sortieren' });
+	await sort.getByRole('button', { name: 'Name' }).click();
+	await order('Sparen', 'Wohnen');
+	await sort.getByRole('button', { name: 'Name, aufsteigend' }).click();
+	await order('Wohnen', 'Sparen');
+	await sort.getByRole('button', { name: 'Betrag' }).click();
+	await order('Wohnen', 'Sparen');
+	await sort.getByRole('button', { name: 'Betrag, absteigend' }).click();
+	await order('Sparen', 'Wohnen');
+	await sort.getByRole('button', { name: 'Reihenfolge' }).click();
+	await order('Wohnen', 'Sparen');
 });
 
 test('what cannot be undone still asks first', async ({ page }) => {
@@ -459,6 +552,7 @@ test('what cannot be undone still asks first', async ({ page }) => {
 		return d.dismiss();
 	});
 	await open(page, '/einstellungen');
+	await show(page, 'Daten');
 	await page.getByRole('button', { name: 'Beispieldaten laden' }).click();
 	await page.locator('input[type=file]').setInputFiles({ name: 'andere.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
 	await page.getByRole('button', { name: 'Wiederherstellen' }).click();
