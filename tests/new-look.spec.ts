@@ -400,6 +400,7 @@ test('the own share takes any whole percentage', async ({ page }) => {
 	await share.fill('33');
 	await expect(page.getByText('Entspricht 990 Franken im Monat für dich.')).toBeVisible();
 	await save.click();
+	await expect(panel(page)).toHaveCount(0);
 	await showItems(page);
 	await page.getByRole('link', { name: /^Ferienwohnung 990$/ }).click();
 	await expect(panel(page).getByText("3'000.– monatlich, dein Anteil 33 %").first()).toBeVisible();
@@ -479,6 +480,7 @@ test('the offer to undo waits, and leaves nothing behind once it is gone', async
 	await page.getByRole('button', { name: 'Eintrag löschen' }).click();
 	await expect(undo(page)).toBeVisible();
 	await page.getByRole('button', { name: 'Schliessen', exact: true }).click();
+	await expect(panel(page)).toHaveCount(0);
 	await showItems(page);
 	await page.getByRole('link', { name: /^Noch keine Posten/ }).click({ timeout: 3000 });
 	await expect(panel(page).getByRole('heading', { name: 'Neuer Posten' })).toBeVisible();
