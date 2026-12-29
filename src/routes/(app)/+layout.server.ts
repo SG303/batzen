@@ -5,7 +5,7 @@ import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = ({ locals, depends }) => {
 	depends('app:data');
-	ensureCategories();
+	ensureCategories(locals.lang);
 	const { id, username, sessionId } = locals.user!;
 	return { data: loadData(), user: { id, username }, startedMonth: firstUserMonth(), undo: pendingUndo(sessionId) };
 };

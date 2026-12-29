@@ -6,6 +6,7 @@
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import Topic from '#lib/components/Topic.svelte';
 	import Head from '#lib/components/Head.svelte';
+	import LanguageChoice from '#lib/components/LanguageChoice.svelte';
 	import ThemeChoice from '#lib/components/ThemeChoice.svelte';
 	import { theme } from '#lib/theme.svelte.ts';
 	import { catColor, PALETTE_SIZE } from '#lib/categories.ts';
@@ -60,6 +61,10 @@
 	</div>
 </Topic>
 
+<Topic group="settings" title={t.language.label} answer={t.language.name}>
+	<LanguageChoice />
+</Topic>
+
 <Topic group="settings" title={t.settings.categories} answer={String(categories.length)}>
 	<div>
 		<p class="meta mb-4">{t.settings.categoriesHint}</p>
@@ -89,6 +94,7 @@
 							value={c.name}
 							class="min-h-[2.75rem] min-w-0 flex-1 rounded-(--radius-s) bg-transparent px-0 font-medium sm:px-1 text-ellipsis max-sm:tracking-[-0.07em] hover:bg-sunken focus:outline-2 focus:outline-accent"
 							aria-label={t.settings.categoryName}
+							data-autosave
 							onchange={(e) => e.currentTarget.form?.requestSubmit()}
 						/>
 					</form>

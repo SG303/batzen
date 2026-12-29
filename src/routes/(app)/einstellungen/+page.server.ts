@@ -116,11 +116,12 @@ export const actions: Actions = {
 	},
 	reset: async ({ request, locals }) => {
 		const form = await request.formData();
-		if (form.get('confirm') !== languages[locals.lang].settings.confirmWord) {
+		// In any language: the page may be older than the choice made in another tab
+		if (!Object.values(languages).some((t) => form.get('confirm') === t.settings.confirmWord)) {
 			return fail(400, { reset: message({ code: 'confirmWordMissing' }) });
 		}
 		resetAll();
-		ensureCategories();
+		ensureCategories(locals.lang);
 		redirect(303, '/');
 	},
 	saveCategory: async ({ request }) => {

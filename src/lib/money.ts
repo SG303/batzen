@@ -3,6 +3,7 @@ import { privacy } from './privacy.svelte.ts';
 /** Shown instead of an amount in privacy mode */
 export const HIDDEN = '•••';
 
+// The same for every language: de-CH and en-CH write numbers alike (checked in money.test.ts)
 const whole = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 });
 const exact = new Intl.NumberFormat('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const oneDecimal = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 1 });
@@ -40,6 +41,9 @@ export function decimal(value: number): string {
 /** Parse user input like "1'234.50", "1234,5" or "13.–" into Rappen. */
 export function parseChf(input: string): number | null {
 	const cleaned = input
+		.trim()
+		// English habit: a comma before three digits separates thousands, "1,234.50"
+		.replace(/^[1-9]\d{0,2}(,\d{3})+(?=\.|$)/, (n) => n.replaceAll(',', ''))
 		.replace(/[’'\s]/g, '')
 		.replace(/\.–$|\.-$/, '')
 		.replace(',', '.');

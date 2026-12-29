@@ -165,7 +165,7 @@
 					<Topic group="assets" title={t.assets.yearEnd} answer={yearDelta === null ? '' : t.common.sinceEndOf(chfDelta(yearDelta), history[1].year)}>
 						<table class="tbl num">
 							<thead>
-								<tr><th>{t.assets.state}</th><th>{t.common.total}</th><th>{t.common.free}</th><th>{t.common.tied}</th><th>{t.common.difference}</th></tr>
+								<tr><th>{t.assets.state}</th><th>{t.common.total}</th><th>{t.assets.free}</th><th>{t.common.tied}</th><th>{t.common.difference}</th></tr>
 							</thead>
 							<tbody>
 								{#each history as y, i (y.year)}

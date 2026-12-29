@@ -95,6 +95,17 @@ export const de = {
 	due,
 	monthsAgo,
 	period: { month: 'im Monat', year: 'im Jahr' },
+	/** Created with a new budget; from then on they belong to the user and are never translated */
+	defaultCategories: [
+		'Wohnen',
+		'Steuern',
+		'Versicherungen & Gesundheit',
+		'Essen & Alltag',
+		'Mobilität',
+		'Abos & Medien',
+		'Freizeit',
+		'Sparen & Vorsorge'
+	],
 
 	common: {
 		save: 'Speichern',
@@ -173,6 +184,9 @@ export const de = {
 		useLight: 'Helles Design verwenden',
 		useDark: 'Dunkles Design verwenden'
 	},
+
+	/** The label in both languages, for people who do not understand the current one */
+	language: { label: 'Sprache / Language', name: 'Deutsch' },
 
 	unsaved: 'Ungespeicherte Änderungen verwerfen?',
 
@@ -437,6 +451,7 @@ export const de = {
 		allFree: 'Franken, alles frei verfügbar',
 		cash: 'Auf Konten',
 		otherFree: 'Übrige frei',
+		free: 'Frei',
 		list: 'Konten und Anlagen',
 		newBalanceFrom: (from: Month) => `neuer Saldo ab ${month(from)}`,
 		split: 'Aufteilung',
