@@ -61,7 +61,7 @@
 		}
 		if (onTrack === goals.length) return `Alle ${goals.length} Ziele sind auf Kurs.`;
 		if (onTrack === 0) return `Für keines deiner ${goals.length} Ziele reicht das Spartempo.`;
-		return `${onTrack} von ${goals.length} Zielen sind auf Kurs.`;
+		return `${onTrack} von ${goals.length} Zielen ${onTrack === 1 ? 'ist' : 'sind'} auf Kurs.`;
 	});
 
 	/** One or two plain sentences on where a goal stands. */
