@@ -12,6 +12,7 @@
 	import Logo from '#lib/components/Logo.svelte';
 	import { chrome } from '#lib/chrome.svelte.ts';
 	import { afterNavigate } from '$app/navigation';
+	import SessionSheet from '#lib/components/SessionSheet.svelte';
 	import Messages from '#lib/components/Messages.svelte';
 	import { VERSION } from '#lib/version.ts';
 	import { checkInReminder, currentMonth } from '#lib/domain.ts';
@@ -97,6 +98,7 @@
 </div>
 
 <Messages undo={data.undo} />
+<SessionSheet user={data.user} />
 
 {#if !chrome.focus}
 	<nav class="dock print:hidden" aria-label={t.nav.label}>

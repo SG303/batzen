@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
+import { USER_HEADER, type SignedOut } from '#lib/session.svelte.ts';
 import type { Theme } from '#lib/theme.ts';
 import { DEFAULT_LANG, LANG_COOKIE, languages } from '#lib/i18n/index.ts';
 import { PRIVACY_COOKIE } from '#lib/privacy.svelte.ts';
@@ -27,7 +28,7 @@ const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const HEALTH = '/api/health';
 
 /** Paths reachable without a session. Static files are served before this hook runs. */
-const PUBLIC = new Set(['/anmelden', '/einrichten', HEALTH]);
+const PUBLIC = new Set(['/anmelden', '/einrichten', '/sitzung', HEALTH]);
 
 /**
  * Sent with every response from the app (the Content-Security-Policy is configured in vite.config.ts).
@@ -76,6 +77,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const token = event.cookies.get(SESSION_COOKIE);
 	event.locals.user = token && path !== HEALTH ? validateSession(token) : null;
 
+	// The page names the user it belongs to: answer instead of redirecting, so nothing typed is lost, and
+	// never save under another name (requests.ts). Without the header the login page follows.
+	const pageUser = event.request.headers.get(USER_HEADER);
+	if (pageUser !== null && MUTATING.has(event.request.method) && String(event.locals.user?.id) !== pageUser) {
+		return Response.json({ code: 'signedOut', other: event.locals.user?.username ?? null } satisfies SignedOut, { status: 401 });
+	}
 	if (!event.locals.user && !PUBLIC.has(path)) {
 		redirect(303, hasUsers() ? `/anmelden${returnTo(event.url)}` : '/einrichten');
 	}

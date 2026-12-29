@@ -207,6 +207,17 @@ export const de = {
 		submit: 'Anmelden'
 	},
 
+	/** Over the open page, when the login has expired */
+	session: {
+		title: 'Kurz neu anmelden',
+		text: 'Deine Anmeldung ist abgelaufen. Danach geht es genau hier weiter, nichts geht verloren.',
+		other: (now: string, before: string) =>
+			`In diesem Browser ist jetzt «${now}» angemeldet. Melde dich als «${before}» an, dann geht es genau hier weiter.`,
+		otherHint: 'Mit einem anderen Benutzer wird die Seite neu geladen. Was du hier noch nicht gespeichert hast, geht dann verloren.',
+		later: 'Später',
+		unreachable: 'Der Server antwortet nicht. Versuche es nochmals.'
+	},
+
 	setup: {
 		title: 'Konto einrichten',
 		intro: 'Damit meldest du dich künftig an. Deine bisherigen Einträge bleiben erhalten.',
@@ -835,6 +846,7 @@ export const de = {
 
 		// Accounts
 		tooManyAttempts: ({ seconds }: { seconds: number }) => `Zu viele Fehlversuche. Versuche es in ${seconds} Sekunden wieder.`,
+		signedOut: 'Nicht gespeichert, weil du nicht angemeldet bist. Es steht noch alles da.',
 		loginWrong: 'Benutzername oder Passwort ist falsch.',
 		setupCodeWrong: 'Der Einmal-Code stimmt nicht.',
 		usernameInvalid: 'Der Benutzername braucht 2 bis 32 Zeichen: Buchstaben a–z, Ziffern, Punkt, Binde- oder Unterstrich.',

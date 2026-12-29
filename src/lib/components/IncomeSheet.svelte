@@ -121,6 +121,7 @@
 		action="?/deleteIncome"
 		use:enhance={() =>
 			async ({ result, update }) => {
+				if (result.type === 'failure') return notify(failureText(t, result.data));
 				if (result.type === 'success') clean();
 				await update();
 				onclose();
