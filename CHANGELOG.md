@@ -4,10 +4,12 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
-- The app now speaks English as well. Switch between "Deutsch" and "English" under Settings, on the phone under "Mehr", and on the login page. The choice is kept per device. Without a choice nothing changes for you: a budget started in 2026 or earlier stays German; new ones follow the language of the browser.
-- A new budget that is started in English gets English names for its first categories. Existing categories and everything else you entered stay as they are.
+- The app now speaks English as well. Switch between "Deutsch" and "English" under Settings, on the phone also under "Mehr", and on the login page. The choice is kept per device. Without a choice nothing changes for you: a budget started in 2026 or earlier stays German; new ones follow the language of the browser.
+- A new budget that is started in English gets English names for its first categories. Existing categories and everything else you entered stay as they are. The sample data keeps its German names.
 
 ### Changed
 
@@ -106,7 +108,8 @@ First versioned release. The app already covered:
 - Privacy mode, light and dark theme
 - The current version at the bottom of every page
 
-[Unreleased]: https://github.com/SG303/batzen/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/SG303/batzen/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/SG303/batzen/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SG303/batzen/compare/v0.2.5...v0.3.0
 [0.2.5]: https://github.com/SG303/batzen/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/SG303/batzen/compare/v0.2.3...v0.2.4
