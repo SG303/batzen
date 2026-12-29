@@ -4,10 +4,12 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
 ### Added
 
 - `/api/health` for monitoring: answers without a login with the status and the version, and with 503 when the database does not respond. The container health check uses it. Nothing to change on the server.
-- `HOST_PORT` in `.env` sets the port on the server (default 3000, as before).
+- `HOST_PORT` in `.env` sets the port on the server (default 3000, as before; needs the new `compose.yaml`).
 - Deleting an entry no longer asks first but offers "Rückgängig", which brings it back exactly, with its whole history, notes and links. The offer stays until you use it, close it or go to another page. Loading sample data, restoring an export, deleting all data and deleting a user still ask.
 - A short message confirms that something was saved.
 - Every entry has its own address, so the back button closes it and links to it work.
@@ -18,7 +20,7 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 - New look on every page: one column with one large number and a lot of space. Each further subject is a line with its short answer and opens with one tap.
 - On a PC there is a sidebar, and items, assets, goals and scenarios open beside the list. On the phone they open as a page of their own with the buttons at the bottom.
 - The tab bar on the phone has five entries. History, planning and settings are under "Mehr", together with the switch for light and dark, which is at the bottom of the sidebar on a PC.
-- In the overview, month or year is switched right at the number, and fixed costs, variable costs and saving stand below the colour band. The saving rate and what is not counted are folded below them. The year and the check-in to look at are behind the year at the top. "Wohin es fliesst" shows the list first and the flow diagram one tap away; a device that already has a choice keeps it.
+- In the overview, month or year is switched right at the number, and fixed costs, variable costs and saving stand below the colour band. The saving rate and what is not counted are folded below them. The year and the check-in to look at are behind the year at the top. "Wohin es fliesst" offers the list and the flow diagram: a new device starts with the list, a device that has used the app before keeps its view (the flow diagram, unless you chose the list). The share of your income is shown per category, no longer for every single item.
 - The categories in the items list are folded. The note, your share and the original amount of an item show when you open it, where the new amount comes first and the details and the history are folded.
 - The check-in hides the navigation while you go through the entries. On a PC, Enter confirms and Esc goes back.
 - Before unsaved changes are lost the app now also asks for an unfinished amount in the history, the name and note of a scenario, the note of a check-in and a running check-in.
@@ -95,7 +97,8 @@ First versioned release. The app already covered:
 - Privacy mode, light and dark theme
 - The current version at the bottom of every page
 
-[Unreleased]: https://github.com/SG303/batzen/compare/v0.2.5...HEAD
+[Unreleased]: https://github.com/SG303/batzen/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/SG303/batzen/compare/v0.2.5...v0.3.0
 [0.2.5]: https://github.com/SG303/batzen/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/SG303/batzen/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/SG303/batzen/compare/v0.2.2...v0.2.3
