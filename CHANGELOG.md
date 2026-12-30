@@ -4,6 +4,12 @@ All notable changes to Batzen are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-30
+
+### Changed
+
+- The app now copies the database before the first start of every new version, not only when the update changes the structure of the database. The newest 3 of these copies are kept in the backup folder; the nightly backups and the copies made before structural changes stay as they were.
+
 ## [0.6.1] - 2026-12-29
 
 ### Fixed
@@ -145,7 +151,8 @@ First versioned release. The app already covered:
 - Privacy mode, light and dark theme
 - The current version at the bottom of every page
 
-[Unreleased]: https://github.com/SG303/batzen/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/SG303/batzen/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/SG303/batzen/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/SG303/batzen/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/SG303/batzen/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/SG303/batzen/compare/v0.4.0...v0.5.0

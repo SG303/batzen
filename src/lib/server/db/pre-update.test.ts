@@ -1,11 +1,18 @@
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { backupBeforeMigrations, hasPendingMigrations, PRE_UPDATE_KEEP } from './pre-update';
+import {
+	backupBeforeMigrations,
+	backupBeforeVersion,
+	hasPendingMigrations,
+	PRE_UPDATE_KEEP,
+	rememberVersion,
+	VERSION_KEEP
+} from './pre-update';
 
 let dir: string;
 let sqlite: Database.Database;
@@ -63,5 +70,66 @@ describe('backupBeforeMigrations', () => {
 		expect(files).toContain('batzen-2026-10-01.db');
 		expect(files.filter((n) => n.includes('before-update'))).toHaveLength(PRE_UPDATE_KEEP);
 		expect(files).not.toContain('batzen-before-update-2026-10-01T0400.db');
+	});
+});
+
+describe('backupBeforeVersion', () => {
+	/** Starts `version` on the database like the app does and returns the copy it made */
+	function start(version: string, now: Date) {
+		const name = backupBeforeVersion(sqlite, version, join(dir, 'backups'), now);
+		rememberVersion(sqlite, version);
+		return name;
+	}
+
+	it('skips a new database', () => {
+		expect(start('0.6.2', at(1))).toBeNull();
+	});
+
+	it('copies before the first start of a version, not before the next ones', () => {
+		migrate(drizzle(sqlite), { migrationsFolder: 'drizzle' });
+		expect(start('0.6.2', at(1))).toBe('batzen-before-update-2026-10-01T040000-to-0.6.2.db');
+		expect(start('0.6.2', at(2))).toBeNull();
+		expect(start('0.10.0', at(3))).toBe('batzen-before-update-2026-10-03T040000-to-0.10.0.db');
+	});
+
+	it('copies again when going back and forward', () => {
+		migrate(drizzle(sqlite), { migrationsFolder: 'drizzle' });
+		start('0.6.2', at(1));
+		start('0.6.3', at(2));
+		expect(start('0.6.2', at(3))).toBe('batzen-before-update-2026-10-03T040000-to-0.6.2.db');
+		expect(start('0.6.3', at(4))).toBe('batzen-before-update-2026-10-04T040000-to-0.6.3.db');
+	});
+
+	it('keeps the newest copies by date and never removes nightly ones or those before migrations', () => {
+		migrate(drizzle(sqlite), { migrationsFolder: 'drizzle' });
+		const backups = join(dir, 'backups');
+		start('0.9.0', at(1));
+		const others = ['batzen-2026-09-01.db', 'batzen-before-update-2026-09-01T0400.db'];
+		for (const name of others) writeFileSync(join(backups, name), '');
+		for (let i = 0; i < VERSION_KEEP; i++) start(`0.10.${i}`, at(2 + i));
+
+		const files = readdirSync(backups);
+		expect(files).toEqual(expect.arrayContaining(others));
+		const copies = files.filter((n) => !others.includes(n));
+		expect(copies).toHaveLength(VERSION_KEEP);
+		expect(copies.some((n) => n.includes('0.9.0'))).toBe(false);
+	});
+
+	it('leaves the copies of versions alone when a copy before migrations is made', () => {
+		migrate(drizzle(sqlite), { migrationsFolder: previousRelease() });
+		const name = start('0.6.2', at(1));
+		for (let d = 2; d <= PRE_UPDATE_KEEP + 2; d++) {
+			backupBeforeMigrations(sqlite, 'drizzle', join(dir, 'backups'), at(d));
+		}
+		expect(readdirSync(join(dir, 'backups'))).toContain(name);
+	});
+
+	it('leaves no unfinished file behind when the copy fails', () => {
+		migrate(drizzle(sqlite), { migrationsFolder: 'drizzle' });
+		const backups = join(dir, 'backups');
+		// A folder with the name of the copy: it is written, but cannot get its name
+		mkdirSync(join(backups, 'batzen-before-update-2026-10-01T040000-to-0.6.2.db', 'x'), { recursive: true });
+		expect(() => backupBeforeVersion(sqlite, '0.6.2', backups, at(1))).toThrow(/EISDIR|ENOTEMPTY|EEXIST/);
+		expect(readdirSync(backups)).toEqual(['batzen-before-update-2026-10-01T040000-to-0.6.2.db']);
 	});
 });
