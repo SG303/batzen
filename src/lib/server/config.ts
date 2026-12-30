@@ -13,7 +13,7 @@ export interface Config {
 	setupCodePath: string;
 	/** Folder of the nightly backups; null turns them off */
 	backupDir: string | null;
-	/** Folder of the copies taken before an update changes the database; never off */
+	/** Folder of the copies taken before an update; never off */
 	preUpdateDir: string;
 	backupHour: number;
 	backupKeep: number;
