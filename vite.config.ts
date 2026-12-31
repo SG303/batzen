@@ -50,6 +50,8 @@ export default defineConfig({
 	],
 	test: {
 		include: ['src/**/*.test.ts'],
+		// Removes the temp folders of the tests after the run
+		globalSetup: ['src/vitest.global-setup.ts'],
 		// Each test file gets its own fresh database
 		env: { DATABASE_PATH: ':memory:' }
 	}
