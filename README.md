@@ -4,7 +4,7 @@
 
 ![Batzen budget overview (sample data)](assets/screenshot.png)
 
-<p align="center"><sub>The user interface speaks German and English (this picture: German).</sub></p>
+<p align="center"><sub>The user interface speaks German and English (this picture: English).</sub></p>
 
 > [!NOTE]
 > Personal project, built with AI coding agents under my supervision. Review the code carefully before you use it.
@@ -36,11 +36,11 @@ A personal, self-hosted budget app for the big picture. Instead of logging every
 - **Item notes**: add a note to every amount of a cost, for example the provider of a mobile plan or what an insurance bundle includes. Notes follow the amount history, so after a change of provider the earlier notes stay with the earlier entries. They show when you open the item.
 - **Planning**: savings goals with a target amount and date, measured on an asset's balance or an amount entered by hand, and checked against what you save each month. "What if" scenarios apply changes such as a smaller workload or a move to a copy of today's budget and compare both side by side; the budget itself stays untouched
 - **History**: year-over-year chart, lifestyle check (does spending grow faster than income?), table per year, and a printable year review (income, spending, saving rate, assets, biggest changes, check-in notes) to print or save as PDF
-- **Check-in**: a reminder in the overview and a dot in the navigation once the last check-in is five months old. Walk through all items and asset balances, confirm or change them, and confirm the contributions to linked assets; pick a past month to backfill earlier years
+- **Check-in**: a reminder in the overview and a dot in the navigation once the last check-in is six months old. Walk through all items and asset balances, confirm or change them, and confirm the contributions to linked assets; pick a past month to backfill earlier years
 - **Backups**: a copy of the database every night, the last 30 are kept; JSON export and restore under Settings
-- **Login**: on first start you create an account with a one-time code from the server; further accounts can be added under Settings. All accounts share the same budget. You stay logged in on a device as long as you open the app at least every 90 days; when the login has expired, you log in over the open page and nothing you typed is lost. Other devices can be logged out under Settings > Konto
+- **Login**: on first start you create an account with a one-time code from the server; further accounts can be added under Settings. All accounts share the same budget. You stay logged in on a device as long as you open the app at least every 90 days; when the login has expired, you log in over the open page and nothing you typed is lost. Other devices can be logged out under Settings > Account
 - **API for other programs**: read-only, with a key per program (see [API](#api))
-- **Undo**: deleting an entry offers "Rückgängig", which brings it back with its whole history and links
+- **Undo**: deleting an entry offers "Undo", which brings it back with its whole history and links
 - **Privacy mode**: one tap on the eye at the top of the page hides every amount, e.g. when someone looks at your phone. Kept per device
 - **German and English**: switch under Settings, on the phone under "More", and on the login page. Without a choice the app follows the browser; a budget started in 2026 or earlier, when there was only German, stays German. What you enter yourself, the addresses of the pages and the sample data are not translated
 - Light and dark mode, made for phone and PC (entries open beside the list), installable as a home screen app
@@ -57,7 +57,7 @@ npm run dev          # http://localhost:5173
 npm run check        # type check
 npm test             # unit tests (Vitest)
 npx playwright install chromium  # once, for browser tests
-npm run test:e2e     # browser regression tests (isolated in-memory database)
+npm run test:e2e     # browser regression tests (own temporary database)
 scripts/docker-smoke.sh  # builds the image, starts it with compose.yaml and checks it (own project and volumes)
 ```
 
@@ -104,7 +104,7 @@ docker compose exec batzen node scripts/reset-password.js <username>
 
 ## Versioning
 
-Batzen follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and keeps a [changelog](CHANGELOG.md) in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. The version is shown at the bottom of the sidebar and, on the phone, under "Mehr" (with the short commit hash of the image, e.g. `v0.1.0+abcdef1`).
+Batzen follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and keeps a [changelog](CHANGELOG.md) in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. The version is shown at the bottom of the sidebar and, on the phone, under "More" (with the short commit hash of the image, e.g. `v0.1.0+abcdef1`).
 
 - `package.json` is the single source of truth for the version. Version 0.x means the app is still evolving; bump to 1.0.0 once the data format and the export are considered stable.
 - **MAJOR**: incompatible change (e.g. an export format that older versions cannot read, a manual migration step). **MINOR**: new feature. **PATCH**: bug fix or small improvement.
@@ -115,12 +115,12 @@ Batzen follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and ke
 
 ## Automation
 
-- **CI** (`.github/workflows/ci.yml`): every push and pull request runs the type check and the tests, builds the image and runs [`scripts/docker-smoke.sh`](scripts/docker-smoke.sh) with it (see [Development](#development)). On `main` a new version in `package.json` is released; without one nothing is published.
+- **CI** (`.github/workflows/ci.yml`): every pull request and every push to `main` runs the type check and the tests, builds the image and runs [`scripts/docker-smoke.sh`](scripts/docker-smoke.sh) with it (see [Development](#development)). On `main` a new version in `package.json` is released; without one nothing is published.
 - **Dependabot** (`.github/dependabot.yml`): checks npm packages, the base image and the GitHub Actions every Sunday evening. Minor and patch updates are merged automatically once the required checks pass (`.github/workflows/dependabot-auto-merge.yml`). They reach the server with the next release. Major updates stay open as pull requests and need a manual look.
 
 ## API
 
-Other programs, for example a dashboard, can read a little from Batzen. Create a key for each of them under Settings > API-Schlüssel; it is shown only once and can be revoked at any time.
+Other programs, for example a dashboard, can read a little from Batzen. Create a key for each of them under Settings > API keys; it is shown only once and can be revoked at any time.
 
 ```sh
 curl -H "Authorization: Bearer batzen_..." https://batzen.example.com/api/v1/overview
@@ -139,7 +139,7 @@ Batzen stores only a hash of each key. If you restore an old backup, keys that w
 
 ## Backups
 
-Every night after 03:00 (Swiss time) the app writes a consistent copy of the database to `/backups/batzen-YYYY-MM-DD.db` and keeps the newest 30. Under Settings > Daten you see when the last backup ran, whether it failed, and can start one by hand ("Jetzt sichern"). A backup contains everything, including accounts and passwords.
+Every night after 03:00 (Swiss time) the app writes a consistent copy of the database to `/backups/batzen-YYYY-MM-DD.db` and keeps the newest 30. Under Settings > Data you see when the last backup ran, whether it failed, and can start one by hand ("Back up now"). A backup contains everything, including accounts and passwords.
 
 Without further setup the backups go to the Docker volume `batzen-backups` on the same machine. To keep them on a second device, pick one of these:
 
@@ -150,7 +150,7 @@ Without further setup the backups go to the Docker volume `batzen-backups` on th
 
 ### Restore
 
-**From a JSON export** (budget data only, accounts stay as they are): Settings > Daten > "Exportdatei wählen" > "Wiederherstellen".
+**From a JSON export** (budget data only, accounts stay as they are): Settings > Data > "Choose export file" > "Restore".
 
 **From a nightly backup** (everything, including accounts):
 
